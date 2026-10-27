@@ -5,7 +5,7 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow.DataFlowProblem;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow.DataFlowResult;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow.DataFlowSolver;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.*;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
 
 import java.util.BitSet;

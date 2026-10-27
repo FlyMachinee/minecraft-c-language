@@ -1,7 +1,7 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.*;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacAddressDescriptor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacVariable;

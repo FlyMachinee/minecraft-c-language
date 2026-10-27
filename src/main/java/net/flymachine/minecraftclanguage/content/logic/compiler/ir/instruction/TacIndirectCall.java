@@ -1,4 +1,4 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;

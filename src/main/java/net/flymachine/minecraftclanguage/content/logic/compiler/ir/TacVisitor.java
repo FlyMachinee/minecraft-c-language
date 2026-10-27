@@ -1,6 +1,6 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.ir;
 
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.*;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.*;
 
 public interface TacVisitor<T> {
     T visit(TacReturn inst);

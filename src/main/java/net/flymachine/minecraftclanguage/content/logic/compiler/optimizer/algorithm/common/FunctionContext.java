@@ -2,7 +2,7 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algor
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
 import net.flymachine.minecraftclanguage.content.logic.compiler.frontend.c99.SymbolTable;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.TacInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.alias.AddressTakenAnalysis;
 
 import java.util.BitSet;

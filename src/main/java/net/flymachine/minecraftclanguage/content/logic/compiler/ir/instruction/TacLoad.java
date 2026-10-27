@@ -1,20 +1,17 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacAddressDescriptor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 
 import java.io.PrintStream;
 
-/**
- * 将有符号整数转换为双精度浮点数
- * 源操作数可为 (signed) char, int 或 long，目标操作数为 double
- */
-public class TacIntToDouble implements TacInstruction {
-    public TacValue src;
+public class TacLoad implements TacInstruction {
+    public TacAddressDescriptor srcAddr;
     public TacValue dst;
 
-    public TacIntToDouble(TacValue src, TacValue dst) {
-        this.src = src;
+    public TacLoad(TacAddressDescriptor srcAddr, TacValue dst) {
+        this.srcAddr = srcAddr;
         this.dst = dst;
     }
 
@@ -24,12 +21,13 @@ public class TacIntToDouble implements TacInstruction {
     }
 
     @Override
-    public void dump(java.io.PrintStream stream, int indentLevel, boolean indentFirstLine) {
+    public void dump(PrintStream stream, int indentLevel, boolean indentFirstLine) {
+
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("IntToDouble(src=");
-        src.dump(stream);
+        stream.print("Load(srcAddr=");
+        srcAddr.dump(stream);
         stream.print(", dst=");
         dst.dump(stream);
         stream.print(")");
@@ -40,9 +38,9 @@ public class TacIntToDouble implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // dst = (i2d) src
+        // dst = *srcAddr
         dst.dumpPretty(stream);
-        stream.print(" = (i2d) ");
-        src.dumpPretty(stream);
+        stream.print(" = *");
+        srcAddr.dumpPretty(stream);
     }
 }

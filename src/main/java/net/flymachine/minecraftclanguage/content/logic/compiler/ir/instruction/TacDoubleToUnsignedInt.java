@@ -1,19 +1,22 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 
 import java.io.PrintStream;
 
-public class TacCopyToOffset implements TacInstruction {
+/**
+ * 将双精度浮点数转换为无符号整数
+ * <p>
+ * 源操作数为 double，目标操作数可为 unsigned char, unsigned int 或 unsigned long
+ */
+public class TacDoubleToUnsignedInt implements TacInstruction {
     public TacValue src;
-    public String dst;
-    public long offset;
+    public TacValue dst;
 
-    public TacCopyToOffset(TacValue src, String dst, long offset) {
+    public TacDoubleToUnsignedInt(TacValue src, TacValue dst) {
         this.src = src;
         this.dst = dst;
-        this.offset = offset;
     }
 
     @Override
@@ -26,12 +29,10 @@ public class TacCopyToOffset implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("CopyToOffset(src=");
+        stream.print("DoubleToUnsignedInt(src=");
         src.dump(stream);
         stream.print(", dst=");
-        stream.print(dst);
-        stream.print(", offset=");
-        stream.print(offset);
+        dst.dump(stream);
         stream.print(")");
     }
 
@@ -40,11 +41,9 @@ public class TacCopyToOffset implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // dst[offset:] = src
-        stream.print(dst);
-        stream.print("[");
-        stream.print(offset);
-        stream.print(":] = ");
+        // dst = (d2ui) src
+        dst.dumpPretty(stream);
+        stream.print(" = (d2ui) ");
         src.dumpPretty(stream);
     }
 }

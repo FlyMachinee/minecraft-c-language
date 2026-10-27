@@ -1,4 +1,4 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
@@ -6,13 +6,15 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacVa
 import java.io.PrintStream;
 
 /**
- * 将左操作数的值符号扩展，并将结果存储在右操作数中
+ * 将双精度浮点数转换为有符号整数
+ * <p>
+ * 源操作数为 double，目标操作数可为 (signed) char, int 或 long
  */
-public class TacSignExtend implements TacInstruction {
+public class TacDoubleToInt implements TacInstruction {
     public TacValue src;
     public TacValue dst;
 
-    public TacSignExtend(TacValue src, TacValue dst) {
+    public TacDoubleToInt(TacValue src, TacValue dst) {
         this.src = src;
         this.dst = dst;
     }
@@ -27,7 +29,7 @@ public class TacSignExtend implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("SignExtend(src=");
+        stream.print("DoubleToInt(src=");
         src.dump(stream);
         stream.print(", dst=");
         dst.dump(stream);
@@ -39,9 +41,9 @@ public class TacSignExtend implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // dst = (sign ext) src
+        // dst = (d2i) src
         dst.dumpPretty(stream);
-        stream.print(" = (sign ext) ");
+        stream.print(" = (d2i) ");
         src.dumpPretty(stream);
     }
 }

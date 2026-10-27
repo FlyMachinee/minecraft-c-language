@@ -1,18 +1,19 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 
 import java.io.PrintStream;
 
-public class TacCopyFromOffset implements TacInstruction {
-    public String src;
-    public long offset;
+/**
+ * 将左操作数的值符号扩展，并将结果存储在右操作数中
+ */
+public class TacSignExtend implements TacInstruction {
+    public TacValue src;
     public TacValue dst;
 
-    public TacCopyFromOffset(String src, long offset, TacValue dst) {
+    public TacSignExtend(TacValue src, TacValue dst) {
         this.src = src;
-        this.offset = offset;
         this.dst = dst;
     }
 
@@ -22,14 +23,12 @@ public class TacCopyFromOffset implements TacInstruction {
     }
 
     @Override
-    public void dump(java.io.PrintStream stream, int indentLevel, boolean indentFirstLine) {
+    public void dump(PrintStream stream, int indentLevel, boolean indentFirstLine) {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("CopyFromOffset(src=");
-        stream.print(src);
-        stream.print(", offset=");
-        stream.print(offset);
+        stream.print("SignExtend(src=");
+        src.dump(stream);
         stream.print(", dst=");
         dst.dump(stream);
         stream.print(")");
@@ -40,12 +39,9 @@ public class TacCopyFromOffset implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // dst = src[offset:]
+        // dst = (sign ext) src
         dst.dumpPretty(stream);
-        stream.print(" = ");
-        stream.print(src);
-        stream.print("[");
-        stream.print(offset);
-        stream.print(":]");
+        stream.print(" = (sign ext) ");
+        src.dumpPretty(stream);
     }
 }

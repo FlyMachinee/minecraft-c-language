@@ -5,7 +5,7 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.Contr
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraphDumper;
 import net.flymachine.minecraftclanguage.content.logic.compiler.frontend.c99.SymbolTable;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacProgram;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.TacInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.topLevel.TacFunction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.topLevel.TacTopLevel;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;

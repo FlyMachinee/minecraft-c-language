@@ -1,15 +1,18 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 
 import java.io.PrintStream;
 
-public class TacGetAddress implements TacInstruction {
+/**
+ * 将左操作数的值截断，并将结果存储在右操作数中
+ */
+public class TacTruncate implements TacInstruction {
     public TacValue src;
     public TacValue dst;
 
-    public TacGetAddress(TacValue src, TacValue dst) {
+    public TacTruncate(TacValue src, TacValue dst) {
         this.src = src;
         this.dst = dst;
     }
@@ -24,7 +27,7 @@ public class TacGetAddress implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("GetAddress(src=");
+        stream.print("Truncate(src=");
         src.dump(stream);
         stream.print(", dst=");
         dst.dump(stream);
@@ -36,9 +39,9 @@ public class TacGetAddress implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // dst = &src
+        // dst = (trunc) src
         dst.dumpPretty(stream);
-        stream.print(" = &");
+        stream.print(" = (trunc) ");
         src.dumpPretty(stream);
     }
 }

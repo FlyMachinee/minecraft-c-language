@@ -1,4 +1,4 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
@@ -6,14 +6,14 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacVa
 import java.io.PrintStream;
 
 /**
- * 将无符号整数转换为双精度浮点数
- * 源操作数可为 unsigned char, unsigned int 或 unsigned long，目标操作数为 double
+ * 将有符号整数转换为双精度浮点数
+ * 源操作数可为 (signed) char, int 或 long，目标操作数为 double
  */
-public class TacUnsignedIntToDouble implements TacInstruction {
+public class TacIntToDouble implements TacInstruction {
     public TacValue src;
     public TacValue dst;
 
-    public TacUnsignedIntToDouble(TacValue src, TacValue dst) {
+    public TacIntToDouble(TacValue src, TacValue dst) {
         this.src = src;
         this.dst = dst;
     }
@@ -28,7 +28,7 @@ public class TacUnsignedIntToDouble implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("UnsignedIntToDouble(src=");
+        stream.print("IntToDouble(src=");
         src.dump(stream);
         stream.print(", dst=");
         dst.dump(stream);
@@ -40,9 +40,9 @@ public class TacUnsignedIntToDouble implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // dst = (ui2d) src
+        // dst = (i2d) src
         dst.dumpPretty(stream);
-        stream.print(" = (ui2d) ");
+        stream.print(" = (i2d) ");
         src.dumpPretty(stream);
     }
 }

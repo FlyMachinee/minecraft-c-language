@@ -1,17 +1,18 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacAddressDescriptor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 
 import java.io.PrintStream;
 
-public class TacLoad implements TacInstruction {
-    public TacAddressDescriptor srcAddr;
+public class TacCopyFromOffset implements TacInstruction {
+    public String src;
+    public long offset;
     public TacValue dst;
 
-    public TacLoad(TacAddressDescriptor srcAddr, TacValue dst) {
-        this.srcAddr = srcAddr;
+    public TacCopyFromOffset(String src, long offset, TacValue dst) {
+        this.src = src;
+        this.offset = offset;
         this.dst = dst;
     }
 
@@ -21,13 +22,14 @@ public class TacLoad implements TacInstruction {
     }
 
     @Override
-    public void dump(PrintStream stream, int indentLevel, boolean indentFirstLine) {
-
+    public void dump(java.io.PrintStream stream, int indentLevel, boolean indentFirstLine) {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("Load(srcAddr=");
-        srcAddr.dump(stream);
+        stream.print("CopyFromOffset(src=");
+        stream.print(src);
+        stream.print(", offset=");
+        stream.print(offset);
         stream.print(", dst=");
         dst.dump(stream);
         stream.print(")");
@@ -38,9 +40,12 @@ public class TacLoad implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // dst = *srcAddr
+        // dst = src[offset:]
         dst.dumpPretty(stream);
-        stream.print(" = *");
-        srcAddr.dumpPretty(stream);
+        stream.print(" = ");
+        stream.print(src);
+        stream.print("[");
+        stream.print(offset);
+        stream.print(":]");
     }
 }

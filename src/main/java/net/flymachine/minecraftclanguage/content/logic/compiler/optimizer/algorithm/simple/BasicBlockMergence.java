@@ -3,10 +3,10 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algor
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.GraphNode;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacJump;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacReturn;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacTraits;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.TacInstruction;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.TacJump;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.TacReturn;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.TacTraits;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
 
 import java.util.List;

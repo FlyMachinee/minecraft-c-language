@@ -10,7 +10,7 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.Poin
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.Type;
 import net.flymachine.minecraftclanguage.content.logic.compiler.frontend.c99.SymbolTable;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.*;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacAddressDescriptor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacConstant;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;

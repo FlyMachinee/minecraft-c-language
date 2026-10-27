@@ -1,13 +1,16 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 
 import java.io.PrintStream;
 
-public class TacJump implements TacInstruction {
+public class TacJumpIfZero implements TacInstruction {
+    public TacValue cond;
     public String target;
 
-    public TacJump(String target) {
+    public TacJumpIfZero(TacValue cond, String target) {
+        this.cond = cond;
         this.target = target;
     }
 
@@ -16,7 +19,9 @@ public class TacJump implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.append("Jump(").append(target).append(")");
+        stream.print("JumpIfZero(cond=");
+        cond.dump(stream);
+        stream.append(", target=").append(target).append(")");
     }
 
     @Override
@@ -24,7 +29,9 @@ public class TacJump implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.append("goto ").append(target);
+        stream.append("if (");
+        cond.dumpPretty(stream);
+        stream.append(" == 0) goto ").append(target);
     }
 
     @Override

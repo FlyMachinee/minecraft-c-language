@@ -1,22 +1,18 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacAddressDescriptor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 
 import java.io.PrintStream;
 
-/**
- * 将双精度浮点数转换为无符号整数
- * <p>
- * 源操作数为 double，目标操作数可为 unsigned char, unsigned int 或 unsigned long
- */
-public class TacDoubleToUnsignedInt implements TacInstruction {
+public class TacStore implements TacInstruction {
     public TacValue src;
-    public TacValue dst;
+    public TacAddressDescriptor dstAddr;
 
-    public TacDoubleToUnsignedInt(TacValue src, TacValue dst) {
+    public TacStore(TacValue src, TacAddressDescriptor dstAddr) {
         this.src = src;
-        this.dst = dst;
+        this.dstAddr = dstAddr;
     }
 
     @Override
@@ -25,14 +21,14 @@ public class TacDoubleToUnsignedInt implements TacInstruction {
     }
 
     @Override
-    public void dump(java.io.PrintStream stream, int indentLevel, boolean indentFirstLine) {
+    public void dump(PrintStream stream, int indentLevel, boolean indentFirstLine) {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("DoubleToUnsignedInt(src=");
+        stream.print("Store(src=");
         src.dump(stream);
-        stream.print(", dst=");
-        dst.dump(stream);
+        stream.print(", dstAddr=");
+        dstAddr.dump(stream);
         stream.print(")");
     }
 
@@ -41,9 +37,10 @@ public class TacDoubleToUnsignedInt implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // dst = (d2ui) src
-        dst.dumpPretty(stream);
-        stream.print(" = (d2ui) ");
+        // *dstAddr = src
+        stream.print("*");
+        dstAddr.dumpPretty(stream);
+        stream.print(" = ");
         src.dumpPretty(stream);
     }
 }

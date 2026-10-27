@@ -1,17 +1,26 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 
 import java.io.PrintStream;
 
-public class TacCopy implements TacInstruction {
+/**
+ * 将左操作数的值零扩展，并将结果存储在右操作数中
+ */
+
+public class TacZeroExtend implements TacInstruction {
     public TacValue src;
     public TacValue dst;
 
-    public TacCopy(TacValue src, TacValue dst) {
+    public TacZeroExtend(TacValue src, TacValue dst) {
         this.src = src;
         this.dst = dst;
+    }
+
+    @Override
+    public <T> T accept(TacVisitor<T> visitor) {
+        return visitor.visit(this);
     }
 
     @Override
@@ -19,7 +28,7 @@ public class TacCopy implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("Copy(src=");
+        stream.print("ZeroExtend(src=");
         src.dump(stream);
         stream.print(", dst=");
         dst.dump(stream);
@@ -31,14 +40,10 @@ public class TacCopy implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // dst = src
+        // dst = (zero ext) src
         dst.dumpPretty(stream);
-        stream.print(" = ");
+        stream.print(" = (zero ext) ");
         src.dumpPretty(stream);
     }
 
-    @Override
-    public <T> T accept(TacVisitor<T> visitor) {
-        return visitor.visit(this);
-    }
 }

@@ -2,7 +2,7 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algor
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.*;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
 
 import java.util.List;

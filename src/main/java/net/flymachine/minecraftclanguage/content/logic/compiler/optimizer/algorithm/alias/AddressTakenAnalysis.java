@@ -1,6 +1,6 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.alias;
 
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacGetAddress;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.TacGetAddress;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacVariable;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
 

@@ -1,7 +1,7 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.reachingCopies;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.TacInstruction;
 
 import java.util.BitSet;
 

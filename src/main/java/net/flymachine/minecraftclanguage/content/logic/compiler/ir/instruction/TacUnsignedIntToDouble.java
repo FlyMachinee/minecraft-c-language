@@ -1,28 +1,34 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
-import net.flymachine.minecraftclanguage.content.logic.compiler.common.UnaryOperator;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 
 import java.io.PrintStream;
 
-public class TacUnaryOperation implements TacInstruction {
-    public UnaryOperator op;
+/**
+ * 将无符号整数转换为双精度浮点数
+ * 源操作数可为 unsigned char, unsigned int 或 unsigned long，目标操作数为 double
+ */
+public class TacUnsignedIntToDouble implements TacInstruction {
     public TacValue src;
     public TacValue dst;
 
-    public TacUnaryOperation(UnaryOperator op, TacValue src, TacValue dst) {
-        this.op = op;
+    public TacUnsignedIntToDouble(TacValue src, TacValue dst) {
         this.src = src;
         this.dst = dst;
     }
 
     @Override
-    public void dump(PrintStream stream, int indentLevel, boolean indentFirstLine) {
+    public <T> T accept(TacVisitor<T> visitor) {
+        return visitor.visit(this);
+    }
+
+    @Override
+    public void dump(java.io.PrintStream stream, int indentLevel, boolean indentFirstLine) {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.append("Unary(").append(String.valueOf(op)).append(", src=");
+        stream.print("UnsignedIntToDouble(src=");
         src.dump(stream);
         stream.print(", dst=");
         dst.dump(stream);
@@ -34,15 +40,9 @@ public class TacUnaryOperation implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // dst = op src
+        // dst = (ui2d) src
         dst.dumpPretty(stream);
-        stream.print(" = ");
-        stream.print(op.getSymbol());
+        stream.print(" = (ui2d) ");
         src.dumpPretty(stream);
-    }
-
-    @Override
-    public <T> T accept(TacVisitor<T> visitor) {
-        return visitor.visit(this);
     }
 }

@@ -1,8 +1,8 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacTraits;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.TacInstruction;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.TacTraits;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.topLevel.TacFunction;
 
 public final class TacControlFlowGraphUtil {

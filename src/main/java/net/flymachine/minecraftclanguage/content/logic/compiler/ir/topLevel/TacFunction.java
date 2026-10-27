@@ -1,6 +1,6 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.ir.topLevel;
 
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction.TacInstruction;
 
 import java.io.PrintStream;
 import java.util.List;

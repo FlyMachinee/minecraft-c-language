@@ -1,18 +1,17 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
-import net.flymachine.minecraftclanguage.content.logic.compiler.common.util.EscapeUnescapeHelper;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 
 import java.io.PrintStream;
-import java.util.Arrays;
 
-public class TacCopyByteArrayToOffset implements TacInstruction {
-    public byte[] data;
+public class TacCopyToOffset implements TacInstruction {
+    public TacValue src;
     public String dst;
     public long offset;
 
-    public TacCopyByteArrayToOffset(byte[] data, String dst, long offset) {
-        this.data = data;
+    public TacCopyToOffset(TacValue src, String dst, long offset) {
+        this.src = src;
         this.dst = dst;
         this.offset = offset;
     }
@@ -23,12 +22,12 @@ public class TacCopyByteArrayToOffset implements TacInstruction {
     }
 
     @Override
-    public void dump(PrintStream stream, int indentLevel, boolean indentFirstLine) {
+    public void dump(java.io.PrintStream stream, int indentLevel, boolean indentFirstLine) {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("CopyByteArrayToOffset(data=");
-        stream.print(Arrays.toString(data));
+        stream.print("CopyToOffset(src=");
+        src.dump(stream);
         stream.print(", dst=");
         stream.print(dst);
         stream.print(", offset=");
@@ -41,12 +40,11 @@ public class TacCopyByteArrayToOffset implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // dst[offset:] = data
+        // dst[offset:] = src
         stream.print(dst);
         stream.print("[");
         stream.print(offset);
-        stream.print(":] = \"");
-        stream.print(EscapeUnescapeHelper.escapeStringLiteral(data));
-        stream.print("\"");
+        stream.print(":] = ");
+        src.dumpPretty(stream);
     }
 }

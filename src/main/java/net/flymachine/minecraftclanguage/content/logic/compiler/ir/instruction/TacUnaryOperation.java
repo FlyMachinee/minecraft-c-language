@@ -1,23 +1,20 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.UnaryOperator;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacAddressDescriptor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 
 import java.io.PrintStream;
 
-public class TacStore implements TacInstruction {
+public class TacUnaryOperation implements TacInstruction {
+    public UnaryOperator op;
     public TacValue src;
-    public TacAddressDescriptor dstAddr;
+    public TacValue dst;
 
-    public TacStore(TacValue src, TacAddressDescriptor dstAddr) {
+    public TacUnaryOperation(UnaryOperator op, TacValue src, TacValue dst) {
+        this.op = op;
         this.src = src;
-        this.dstAddr = dstAddr;
-    }
-
-    @Override
-    public <T> T accept(TacVisitor<T> visitor) {
-        return visitor.visit(this);
+        this.dst = dst;
     }
 
     @Override
@@ -25,10 +22,10 @@ public class TacStore implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("Store(src=");
+        stream.append("Unary(").append(String.valueOf(op)).append(", src=");
         src.dump(stream);
-        stream.print(", dstAddr=");
-        dstAddr.dump(stream);
+        stream.print(", dst=");
+        dst.dump(stream);
         stream.print(")");
     }
 
@@ -37,10 +34,15 @@ public class TacStore implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // *dstAddr = src
-        stream.print("*");
-        dstAddr.dumpPretty(stream);
+        // dst = op src
+        dst.dumpPretty(stream);
         stream.print(" = ");
+        stream.print(op.getSymbol());
         src.dumpPretty(stream);
+    }
+
+    @Override
+    public <T> T accept(TacVisitor<T> visitor) {
+        return visitor.visit(this);
     }
 }

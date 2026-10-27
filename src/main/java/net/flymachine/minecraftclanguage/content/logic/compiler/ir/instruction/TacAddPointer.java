@@ -1,21 +1,20 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.instruction;
 
-import net.flymachine.minecraftclanguage.content.logic.compiler.common.BinaryOperator;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 
 import java.io.PrintStream;
 
-public class TacBinaryOperation implements TacInstruction {
-    public BinaryOperator op;
-    public TacValue lhs;
-    public TacValue rhs;
+public class TacAddPointer implements TacInstruction {
+    public TacValue ptr;
+    public TacValue index;
+    public long scale;
     public TacValue dst;
 
-    public TacBinaryOperation(BinaryOperator op, TacValue lhs, TacValue rhs, TacValue dst) {
-        this.op = op;
-        this.lhs = lhs;
-        this.rhs = rhs;
+    public TacAddPointer(TacValue ptr, TacValue index, long scale, TacValue dst) {
+        this.ptr = ptr;
+        this.index = index;
+        this.scale = scale;
         this.dst = dst;
     }
 
@@ -24,10 +23,12 @@ public class TacBinaryOperation implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.append("Binary(").append(String.valueOf(op)).append(", lhs=");
-        lhs.dump(stream);
-        stream.print(", rhs=");
-        rhs.dump(stream);
+        stream.print("AddPointer(ptr=");
+        ptr.dump(stream);
+        stream.print(", index=");
+        index.dump(stream);
+        stream.print(", scale=");
+        stream.print(scale);
         stream.print(", dst=");
         dst.dump(stream);
         stream.print(")");
@@ -38,14 +39,14 @@ public class TacBinaryOperation implements TacInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        // dst = lhs op rhs
+        // dst = ptr + index * scale
         dst.dumpPretty(stream);
         stream.print(" = ");
-        lhs.dumpPretty(stream);
-        stream.print(" ");
-        stream.print(op.getSymbol());
-        stream.print(" ");
-        rhs.dumpPretty(stream);
+        ptr.dumpPretty(stream);
+        stream.print(" + ");
+        index.dumpPretty(stream);
+        stream.print(" * ");
+        stream.print(scale);
     }
 
     @Override
