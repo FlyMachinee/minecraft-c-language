@@ -1,29 +1,30 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.simple;
 
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.GraphNode;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacJump;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacReturn;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.ControlFlowGraph;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.BasicBlock;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.GraphNode;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.util.TacUtil;
+import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.TacAdapter;
 
 import java.util.List;
+import java.util.Optional;
 
 public final class BasicBlockMergence implements SimpleTraversalPass {
 
     @Override
     public boolean runOn(FunctionContext ctx) {
-        ControlFlowGraph cfg = ctx.cfg();
+        ControlFlowGraph<TacInstruction> cfg = ctx.cfg();
         // 当基本块A的唯一后继是基本块B，并且基本块B的唯一前驱是基本块A时，将基本块A和基本块B合并为一个基本块
 
         boolean changed = false;
-        List<BasicBlock> blocks = cfg.blocks();
+        List<BasicBlock<TacInstruction>> blocks = cfg.blocks();
 
         int i = 0;
         while (i < blocks.size()) {
-            BasicBlock block = blocks.get(i);
+            BasicBlock<TacInstruction> block = blocks.get(i);
 
             // 虽然通过 blocks 得到的块一定存在，但在合并过程中可能会进行删除，从而需要判空
             if (cfg.node(block.id()) == null) {
@@ -39,9 +40,9 @@ public final class BasicBlockMergence implements SimpleTraversalPass {
             }
 
             // 有唯一后继
-            GraphNode successorNode = cfg.requireNode(successorId);
+            GraphNode<TacInstruction> successorNode = cfg.requireNode(successorId);
             // 排除 Exit
-            if (!(successorNode instanceof BasicBlock successorBlock)) {
+            if (!(successorNode instanceof BasicBlock<TacInstruction> successorBlock)) {
                 i++;
                 continue;
             }
@@ -71,8 +72,9 @@ public final class BasicBlockMergence implements SimpleTraversalPass {
             // 合并基本块
             changed = true;
 
-            String label = TacUtil.getLabel(block.lastInstruction());
-            if (label != null) {
+            Optional<String> labelOpt = TacAdapter.INSTANCE.targetOf(block.lastInstruction());
+            if (labelOpt.isPresent()) {
+                String label = labelOpt.get();
                 // 无条件跳转/条件跳转，但其目标与 fallthrough 结果相同
                 if (!successorBlock.labels().contains(label)) {
                     throw new IllegalStateException("Inconsistent graph");
@@ -113,12 +115,12 @@ public final class BasicBlockMergence implements SimpleTraversalPass {
         return first;
     }
 
-    private boolean hasFallThrough(BasicBlock block) {
+    private boolean hasFallThrough(BasicBlock<TacInstruction> block) {
         TacInstruction last = block.lastInstruction();
         return !(last instanceof TacReturn || last instanceof TacJump);
     }
 
-    private int nextLiveId(ControlFlowGraph cfg, int id) {
+    private int nextLiveId(ControlFlowGraph<TacInstruction> cfg, int id) {
         for (int next = id + 1; next < cfg.slotCount(); next++) {
             if (cfg.node(next) != null) {
                 return next;

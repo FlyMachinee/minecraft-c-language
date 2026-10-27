@@ -1,10 +1,10 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.simple;
 
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.liveness.LivenessAnalysis;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.liveness.LivenessResult;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.BasicBlock;
 
 import java.util.BitSet;
 
@@ -19,7 +19,7 @@ public final class DeadStoreElimination implements SimpleTraversalPass {
         BitSet tmpDef = new BitSet();
         boolean changed = false;
 
-        for (BasicBlock block : ctx.cfg().blocks()) {
+        for (BasicBlock<TacInstruction> block : ctx.cfg().blocks()) {
             // 块出口处的活跃变量集合
             state.clear();
             state.or(live.out(block));

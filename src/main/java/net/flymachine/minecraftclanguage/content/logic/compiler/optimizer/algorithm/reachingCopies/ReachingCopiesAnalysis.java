@@ -1,17 +1,17 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.reachingCopies;
 
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow.DataFlowProblem;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow.DataFlowResult;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow.DataFlowSolver;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.BasicType;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.Type;
 import net.flymachine.minecraftclanguage.content.logic.compiler.frontend.c99.SymbolTable;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacVariable;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.abstraction.DataFlowProblem;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.abstraction.DataFlowResult;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.abstraction.DataFlowSolver;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.ControlFlowGraph;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.BasicBlock;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.util.TacUtil;
 
 import java.util.BitSet;
@@ -37,7 +37,7 @@ public final class ReachingCopiesAnalysis {
         CopyInterner interner = makeCopyInterner(ctx);
         int n = interner.size();
 
-        ControlFlowGraph cfg = ctx.cfg();
+        ControlFlowGraph<TacInstruction> cfg = ctx.cfg();
         int slotCount = cfg.slotCount();
         this.genB = new BitSet[slotCount];
         this.killB = new BitSet[slotCount];
@@ -53,9 +53,9 @@ public final class ReachingCopiesAnalysis {
     }
 
     private final class ReachingCopiesProblem implements DataFlowProblem {
-        private final ControlFlowGraph cfg;
+        private final ControlFlowGraph<TacInstruction> cfg;
 
-        ReachingCopiesProblem(ControlFlowGraph cfg) {
+        ReachingCopiesProblem(ControlFlowGraph<TacInstruction> cfg) {
             this.cfg = cfg;
         }
 
@@ -76,7 +76,7 @@ public final class ReachingCopiesAnalysis {
 
         @Override
         public void init(BitSet[] afters, int n) {
-            for (BasicBlock block : cfg.blocks()) {
+            for (BasicBlock<TacInstruction> block : cfg.blocks()) {
                 afters[block.id()].set(0, n);
             }
         }
@@ -98,7 +98,7 @@ public final class ReachingCopiesAnalysis {
 
     private static CopyInterner makeCopyInterner(FunctionContext ctx) {
         CopyInterner interner = new CopyInterner();
-        for (BasicBlock block : ctx.cfg().blocks()) {
+        for (BasicBlock<TacInstruction> block : ctx.cfg().blocks()) {
             for (TacInstruction inst : block.instructions()) {
                 if (inst instanceof TacCopy copy && isAllowedCopy(ctx.symbolTable(), copy)) {
                     TacVariable dst = (TacVariable) copy.dst;
@@ -128,7 +128,7 @@ public final class ReachingCopiesAnalysis {
         BitSet scratchDef = new BitSet();
         BitSet blockDef = new BitSet();
 
-        for (BasicBlock block : ctx.cfg().blocks()) {
+        for (BasicBlock<TacInstruction> block : ctx.cfg().blocks()) {
             BitSet gen = genB[block.id()];
             BitSet kill = killB[block.id()];
 

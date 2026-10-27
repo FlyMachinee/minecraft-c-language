@@ -1,14 +1,16 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.CompilerOptions;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraphDumper;
 import net.flymachine.minecraftclanguage.content.logic.compiler.frontend.c99.SymbolTable;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacProgram;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.topLevel.TacFunction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.topLevel.TacTopLevel;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.simple.*;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.ControlFlowGraph;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.ControlFlowGraphDumper;
+import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.TacControlFlowGraphUtil;
 
 import java.util.List;
 
@@ -38,7 +40,7 @@ public final class TacOptimizer {
     public TacFunction optimize(TacFunction function, SymbolTable symbolTable, CompilerOptions options) {
         if (function.insts.isEmpty()) { return function; }
 
-        ControlFlowGraph cfg = ControlFlowGraph.build(function);
+        ControlFlowGraph<TacInstruction> cfg = TacControlFlowGraphUtil.build(function);
         if (options.dumping().contains(CompilerOptions.DumpKind.CFG_RAW)) {
             System.out.println("=== Dumping raw CFG for function " + function.name + " ===");
             System.out.print(ControlFlowGraphDumper.toDotDetailed(cfg, function.name + " raw"));
@@ -101,17 +103,18 @@ public final class TacOptimizer {
             System.out.println();
         }
 
-        cfg.flattenInto(function);
+        TacControlFlowGraphUtil.flattenInto(function, cfg);
         return function;
     }
 
-    private void cfgValidation(ControlFlowGraph cfg, String lastPassName) {
+    private void cfgValidation(ControlFlowGraph<TacInstruction> cfg, String lastPassName) {
         List<String> result = cfg.validate();
         if (!result.isEmpty()) {
             System.err.println("CFG validation error after pass: " + lastPassName);
             for (String s : result) {
                 System.err.println(s);
             }
+            System.err.print(ControlFlowGraphDumper.toDotDetailed(cfg, "invalid-cfg-after-" + lastPassName));
             throw new IllegalStateException("CFG validation failed after pass: " + lastPassName);
         }
     }

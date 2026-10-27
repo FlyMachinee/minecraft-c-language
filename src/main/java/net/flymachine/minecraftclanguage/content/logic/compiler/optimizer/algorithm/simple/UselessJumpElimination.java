@@ -1,9 +1,9 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.simple;
 
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.ControlFlowGraph;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.BasicBlock;
 
 import java.util.List;
 
@@ -11,18 +11,18 @@ public final class UselessJumpElimination implements SimpleTraversalPass {
 
     @Override
     public boolean runOn(FunctionContext ctx) {
-        ControlFlowGraph cfg = ctx.cfg();
-        List<BasicBlock> blocks = cfg.blocks();
+        ControlFlowGraph<TacInstruction> cfg = ctx.cfg();
+        List<BasicBlock<TacInstruction>> blocks = cfg.blocks();
         boolean changed = false;
 
         for (int i = 0; i < blocks.size() - 1; i++) {
-            BasicBlock block = blocks.get(i);
+            BasicBlock<TacInstruction> block = blocks.get(i);
             TacInstruction last = block.lastInstruction();
             if (!isJump(last)) {
                 continue;
             }
 
-            BasicBlock fallthroughSuccessor = blocks.get(i + 1);
+            BasicBlock<TacInstruction> fallthroughSuccessor = blocks.get(i + 1);
 
             // 检查所有后继是否都是默认 fallthrough 后继
             boolean onlyDefault = true;

@@ -1,5 +1,6 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.simple;
 
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.Type;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.*;
@@ -11,7 +12,6 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algori
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.reachingCopies.CopyInterner;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.reachingCopies.ReachingCopiesAnalysis;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.reachingCopies.ReachingCopiesResult;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.BasicBlock;
 
 import java.util.BitSet;
 import java.util.List;
@@ -37,7 +37,7 @@ public final class CopyPropagation implements SimpleTraversalPass, TacVisitor<Bo
 
         BitSet nextState = new BitSet();
 
-        for (BasicBlock block : ctx.cfg().blocks()) {
+        for (BasicBlock<TacInstruction> block : ctx.cfg().blocks()) {
             // 块入口处的到达复制集合
             state.clear();
             state.or(rc.in(block));

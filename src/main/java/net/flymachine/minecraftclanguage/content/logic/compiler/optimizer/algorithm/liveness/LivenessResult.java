@@ -1,6 +1,7 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.liveness;
 
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.BasicBlock;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
 
 import java.util.BitSet;
 
@@ -16,7 +17,7 @@ public final class LivenessResult {
         this.out = out;
     }
 
-    public BitSet in(BasicBlock block) {
+    public BitSet in(BasicBlock<TacInstruction> block) {
         return in[block.id()];
     }
 
@@ -24,7 +25,7 @@ public final class LivenessResult {
         return in[blockId];
     }
 
-    public BitSet out(BasicBlock block) {
+    public BitSet out(BasicBlock<TacInstruction> block) {
         return out[block.id()];
     }
 

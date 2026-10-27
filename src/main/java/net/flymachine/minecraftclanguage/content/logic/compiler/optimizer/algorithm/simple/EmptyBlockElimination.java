@@ -1,9 +1,10 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.simple;
 
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.ControlFlowGraph;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.BasicBlock;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.GraphNode;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.GraphNode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,11 +13,11 @@ public final class EmptyBlockElimination implements SimpleTraversalPass {
 
     @Override
     public boolean runOn(FunctionContext ctx) {
-        ControlFlowGraph cfg = ctx.cfg();
+        ControlFlowGraph<TacInstruction> cfg = ctx.cfg();
         boolean changed = false;
 
-        List<BasicBlock> blocks = cfg.blocks();
-        for (BasicBlock block : blocks) {
+        List<BasicBlock<TacInstruction>> blocks = cfg.blocks();
+        for (BasicBlock<TacInstruction> block : blocks) {
             if (!block.instructions().isEmpty()) {
                 continue;
             }
@@ -25,8 +26,8 @@ public final class EmptyBlockElimination implements SimpleTraversalPass {
             }
 
             int successorId = block.successors().get(0);
-            GraphNode successorNode = cfg.requireNode(successorId);
-            if (!(successorNode instanceof BasicBlock successorBlock)) {
+            GraphNode<TacInstruction> successorNode = cfg.requireNode(successorId);
+            if (!(successorNode instanceof BasicBlock<TacInstruction> successorBlock)) {
                 continue;
             }
 
@@ -38,7 +39,7 @@ public final class EmptyBlockElimination implements SimpleTraversalPass {
 
             // 让前驱指向本块的边改为指向本块的后继
             for (int predId : block.predecessors()) {
-                GraphNode pred = cfg.requireNode(predId);
+                GraphNode<TacInstruction> pred = cfg.requireNode(predId);
                 pred.successors().add(successorId);
                 successorBlock.predecessors().add(predId);
             }

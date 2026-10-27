@@ -3,29 +3,13 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.util;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.PointerType;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.Type;
 import net.flymachine.minecraftclanguage.content.logic.compiler.frontend.c99.SymbolTable;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacConstant;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacVariable;
 
-import javax.annotation.Nullable;
-
 public final class TacUtil {
 
     private TacUtil() { }
-
-    public static @Nullable String getLabel(TacInstruction instruction) {
-        if (instruction instanceof TacJump jump) {
-            return jump.target;
-        } else if (instruction instanceof TacJumpIfZero jump) {
-            return jump.target;
-        } else if (instruction instanceof TacJumpIfNotZero jump) {
-            return jump.target;
-        } else if (instruction instanceof TacJumpIfComparison jump) {
-            return jump.target;
-        }
-        return null;
-    }
 
     public static Type getType(SymbolTable symbolTable, TacValue val) {
         if (val instanceof TacConstant tacConstant) {

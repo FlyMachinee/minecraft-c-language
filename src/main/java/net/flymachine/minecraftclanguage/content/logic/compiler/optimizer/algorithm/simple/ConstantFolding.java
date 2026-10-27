@@ -1,6 +1,8 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.simple;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.BinaryOperator;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.constant.Constant;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.constant.ConstantLong;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.constant.ConstantPointer;
@@ -14,9 +16,9 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacCo
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacVariable;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.ControlFlowGraph;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.BasicBlock;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.util.TacUtil;
+import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.TacAdapter;
+
+import java.util.Optional;
 
 public final class ConstantFolding implements SimpleTraversalPass, TacVisitor<TacInstruction> {
 
@@ -25,20 +27,21 @@ public final class ConstantFolding implements SimpleTraversalPass, TacVisitor<Ta
 
     @Override
     public boolean runOn(FunctionContext ctx) {
-        ControlFlowGraph cfg = ctx.cfg();
+        ControlFlowGraph<TacInstruction> cfg = ctx.cfg();
         this.symbolTable = ctx.symbolTable();
         this.folded = false;
 
-        for (BasicBlock block : cfg.blocks()) {
+        for (BasicBlock<TacInstruction> block : cfg.blocks()) {
             int i = 0;
             while (i < block.instructions().size()) {
                 TacInstruction inst = block.instructions().get(i);
                 TacInstruction newInst = inst.accept(this);
-                String target = TacUtil.getLabel(inst);
+                Optional<String> targetOpt = TacAdapter.INSTANCE.targetOf(inst);
                 if (newInst == null) {
                     block.instructions().remove(i);
                     folded = true;
-                    if (target != null) {
+                    if (targetOpt.isPresent()) {
+                        String target = targetOpt.get();
                         if (i != block.instructions().size()) {
                             throw new IllegalStateException("Jump not at the end of block");
                         }
@@ -49,7 +52,8 @@ public final class ConstantFolding implements SimpleTraversalPass, TacVisitor<Ta
                 if (newInst != inst) {
                     block.instructions().set(i, newInst);
                     folded = true;
-                    if (target != null) {
+                    if (targetOpt.isPresent()) {
+                        String target = targetOpt.get();
                         if (i != block.instructions().size() - 1) {
                             throw new IllegalStateException("Jump not at the end of block");
                         }
@@ -72,7 +76,8 @@ public final class ConstantFolding implements SimpleTraversalPass, TacVisitor<Ta
         throw new IllegalArgumentException("Unknown TacValue type: " + value.getClass().getName());
     }
 
-    private void handleJumpFolding(ControlFlowGraph cfg, BasicBlock block, String target, boolean jumpTaken) {
+    private void handleJumpFolding(
+        ControlFlowGraph<TacInstruction> cfg, BasicBlock<TacInstruction> block, String target, boolean jumpTaken) {
         // 条件跳转原本有两条出边：跳转目标与 fallthrough
         // 折叠后只剩一条：jumpTaken 为真时保留跳转边，否则保留 fallthrough 边
         int targetId = cfg.blockByLabel(target).id();
@@ -97,7 +102,7 @@ public final class ConstantFolding implements SimpleTraversalPass, TacVisitor<Ta
         }
     }
 
-    private int otherSuccessor(BasicBlock block, int excluded) {
+    private int otherSuccessor(BasicBlock<TacInstruction> block, int excluded) {
         for (int successorId : block.successors()) {
             if (successorId != excluded) {
                 return successorId;

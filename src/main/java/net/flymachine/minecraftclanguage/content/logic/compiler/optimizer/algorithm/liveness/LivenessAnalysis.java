@@ -1,12 +1,12 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.liveness;
 
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow.DataFlowProblem;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow.DataFlowResult;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow.DataFlowSolver;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.*;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.abstraction.DataFlowProblem;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.abstraction.DataFlowResult;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.abstraction.DataFlowSolver;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.ControlFlowGraph;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.BasicBlock;
 
 import java.util.BitSet;
 
@@ -32,7 +32,7 @@ public final class LivenessAnalysis {
     }
 
     private LivenessResult run(FunctionContext ctx) {
-        ControlFlowGraph cfg = ctx.cfg();
+        ControlFlowGraph<TacInstruction> cfg = ctx.cfg();
         int slotCount = cfg.slotCount();
         this.useB = new BitSet[slotCount];
         this.defB = new BitSet[slotCount];
@@ -80,7 +80,7 @@ public final class LivenessAnalysis {
     }
 
     private void computeBlockUseDef(FunctionContext ctx, BitSet[] useB, BitSet[] defB) {
-        for (BasicBlock block : ctx.cfg().blocks()) {
+        for (BasicBlock<TacInstruction> block : ctx.cfg().blocks()) {
             // 活跃变量分析中
             // use[B] 是块内在所有定义前被使用的变量集合
             // def[B] 是块内在所有使用前被定义的变量集合

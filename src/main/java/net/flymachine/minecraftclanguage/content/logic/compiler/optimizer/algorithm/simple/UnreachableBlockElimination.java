@@ -2,10 +2,11 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algor
 
 import it.unimi.dsi.fastutil.ints.IntArraySet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.GraphNode;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.ControlFlowGraph;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.BasicBlock;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.GraphNode;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayDeque;
@@ -15,9 +16,9 @@ public final class UnreachableBlockElimination implements SimpleTraversalPass {
 
     @Override
     public boolean runOn(FunctionContext ctx) {
-        ControlFlowGraph cfg = ctx.cfg();
+        ControlFlowGraph<TacInstruction> cfg = ctx.cfg();
         IntSet allBlocks = new IntArraySet();
-        for (BasicBlock block : cfg.blocks()) {
+        for (BasicBlock<TacInstruction> block : cfg.blocks()) {
             allBlocks.add(block.id());
         }
 
@@ -34,14 +35,14 @@ public final class UnreachableBlockElimination implements SimpleTraversalPass {
         }
     }
 
-    private static @NotNull IntSet bfs(ControlFlowGraph cfg) {
+    private static @NotNull IntSet bfs(ControlFlowGraph<TacInstruction> cfg) {
         IntSet reachableNodes = new IntArraySet();
         Queue<Integer> queue = new ArrayDeque<>();
         queue.add(cfg.entry().id());
         reachableNodes.add(cfg.entry().id());
         while (!queue.isEmpty()) {
             int currentId = queue.poll();
-            GraphNode currentNode = cfg.requireNode(currentId);
+            GraphNode<TacInstruction> currentNode = cfg.requireNode(currentId);
             for (int successorId : currentNode.successors()) {
                 if (reachableNodes.add(successorId)) {
                     queue.add(successorId);

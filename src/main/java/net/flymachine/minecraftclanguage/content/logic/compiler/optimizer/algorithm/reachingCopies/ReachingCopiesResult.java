@@ -1,6 +1,7 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.reachingCopies;
 
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.node.BasicBlock;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
 
 import java.util.BitSet;
 
@@ -16,7 +17,7 @@ public final class ReachingCopiesResult {
         this.interner = interner;
     }
 
-    public BitSet in(BasicBlock block) {
+    public BitSet in(BasicBlock<TacInstruction> block) {
         return in[block.id()];
     }
 
@@ -24,7 +25,7 @@ public final class ReachingCopiesResult {
         return in[blockId];
     }
 
-    public BitSet out(BasicBlock block) {
+    public BitSet out(BasicBlock<TacInstruction> block) {
         return out[block.id()];
     }
 

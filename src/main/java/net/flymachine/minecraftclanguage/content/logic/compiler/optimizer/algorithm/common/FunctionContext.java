@@ -1,25 +1,26 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common;
 
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
 import net.flymachine.minecraftclanguage.content.logic.compiler.frontend.c99.SymbolTable;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.alias.AddressTakenAnalysis;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.ControlFlowGraph;
 
 import java.util.BitSet;
 
 public final class FunctionContext {
-    private final ControlFlowGraph cfg;
+    private final ControlFlowGraph<TacInstruction> cfg;
     private final SymbolTable symbolTable;
     private final VariableInterner interner = new VariableInterner();
     private final UseDefCollector collector = new UseDefCollector(interner);
     private BitSet memEscVars = null;
     private BitSet staticVars = null;
 
-    public FunctionContext(ControlFlowGraph cfg, SymbolTable symbolTable) {
+    public FunctionContext(ControlFlowGraph<TacInstruction> cfg, SymbolTable symbolTable) {
         this.cfg = cfg;
         this.symbolTable = symbolTable;
     }
 
-    public ControlFlowGraph cfg() {
+    public ControlFlowGraph<TacInstruction> cfg() {
         return cfg;
     }
 
