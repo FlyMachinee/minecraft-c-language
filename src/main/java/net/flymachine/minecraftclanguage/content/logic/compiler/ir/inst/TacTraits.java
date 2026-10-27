@@ -1,15 +1,14 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg;
+package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
 
-import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraphAdapter;
-import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.*;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction.InstructionTraits;
 
 import java.util.Optional;
 
-public final class TacAdapter implements ControlFlowGraphAdapter<TacInstruction> {
+public final class TacTraits implements InstructionTraits<TacInstruction> {
 
-    public static final TacAdapter INSTANCE = new TacAdapter();
+    public static final TacTraits INSTANCE = new TacTraits();
 
-    private TacAdapter() { }
+    private TacTraits() { }
 
     @Override
     public Optional<String> labelOf(TacInstruction inst) {

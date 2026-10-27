@@ -1,6 +1,6 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst;
 
-import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.AbstractInstruction;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction.AbstractInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacDataStructure;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.TacVisitor;
 

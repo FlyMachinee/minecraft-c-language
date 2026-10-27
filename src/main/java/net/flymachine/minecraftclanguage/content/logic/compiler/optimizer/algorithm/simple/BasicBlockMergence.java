@@ -6,8 +6,8 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacJump;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacReturn;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacTraits;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.TacAdapter;
 
 import java.util.List;
 import java.util.Optional;
@@ -72,7 +72,7 @@ public final class BasicBlockMergence implements SimpleTraversalPass {
             // 合并基本块
             changed = true;
 
-            Optional<String> labelOpt = TacAdapter.INSTANCE.targetOf(block.lastInstruction());
+            Optional<String> labelOpt = TacTraits.INSTANCE.targetOf(block.lastInstruction());
             if (labelOpt.isPresent()) {
                 String label = labelOpt.get();
                 // 无条件跳转/条件跳转，但其目标与 fallthrough 结果相同

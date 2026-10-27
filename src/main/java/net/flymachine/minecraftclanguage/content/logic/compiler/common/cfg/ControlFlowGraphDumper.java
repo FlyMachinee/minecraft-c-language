@@ -2,6 +2,7 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg;
 
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.GraphNode;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction.AbstractInstruction;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;

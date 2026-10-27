@@ -1,15 +1,14 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.cfg;
+package net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction;
 
-import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction.*;
-import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraphAdapter;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction.InstructionTraits;
 
 import java.util.Optional;
 
-public final class HighLevelAdapter implements ControlFlowGraphAdapter<HighLevelInstruction> {
+public final class HighLevelTraits implements InstructionTraits<HighLevelInstruction> {
 
-    public static final HighLevelAdapter INSTANCE = new HighLevelAdapter();
+    public static final HighLevelTraits INSTANCE = new HighLevelTraits();
 
-    private HighLevelAdapter() { }
+    private HighLevelTraits() { }
 
     @Override
     public Optional<String> labelOf(HighLevelInstruction inst) {

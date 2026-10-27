@@ -3,7 +3,7 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.hi
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.AsmType;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.HighLevelDataStructure;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.HighLevelOperand;
-import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.AbstractInstruction;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction.AbstractInstruction;
 
 import java.io.PrintStream;
 

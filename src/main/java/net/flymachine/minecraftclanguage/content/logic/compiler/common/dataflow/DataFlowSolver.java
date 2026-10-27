@@ -3,12 +3,12 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.AbstractInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.EntryNode;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.ExitNode;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.GraphNode;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction.AbstractInstruction;
 
 import java.util.*;
 

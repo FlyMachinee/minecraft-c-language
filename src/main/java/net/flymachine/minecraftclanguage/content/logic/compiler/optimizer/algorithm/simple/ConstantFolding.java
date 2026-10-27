@@ -16,7 +16,6 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacCo
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacValue;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.operand.TacVariable;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.TacAdapter;
 
 import java.util.Optional;
 
@@ -36,7 +35,7 @@ public final class ConstantFolding implements SimpleTraversalPass, TacVisitor<Ta
             while (i < block.instructions().size()) {
                 TacInstruction inst = block.instructions().get(i);
                 TacInstruction newInst = inst.accept(this);
-                Optional<String> targetOpt = TacAdapter.INSTANCE.targetOf(inst);
+                Optional<String> targetOpt = TacTraits.INSTANCE.targetOf(inst);
                 if (newInst == null) {
                     block.instructions().remove(i);
                     folded = true;

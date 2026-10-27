@@ -4,6 +4,8 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.EntryNode;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.ExitNode;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.GraphNode;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction.AbstractInstruction;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction.InstructionTraits;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
@@ -15,10 +17,10 @@ public final class ControlFlowGraph<I extends AbstractInstruction> {
     private final Map<String, Integer> labelToId;
     private List<GraphNode<I>> liveNodes;
     private List<BasicBlock<I>> liveBlocks;
-    private final ControlFlowGraphAdapter<I> adapter;
+    private final InstructionTraits<I> adapter;
 
     public ControlFlowGraph(
-        List<GraphNode<I>> nodes, Map<String, Integer> labelToId, ControlFlowGraphAdapter<I> adapter) {
+        List<GraphNode<I>> nodes, Map<String, Integer> labelToId, InstructionTraits<I> adapter) {
         this.slots = nodes;
         this.labelToId = labelToId;
         this.adapter = adapter;
@@ -169,7 +171,7 @@ public final class ControlFlowGraph<I extends AbstractInstruction> {
     }
 
     public static <I extends AbstractInstruction> ControlFlowGraph<I> build(
-        List<I> insts, ControlFlowGraphAdapter<I> adapter) {
+        List<I> insts, InstructionTraits<I> adapter) {
         ControlFlowGraphBuilder<I> builder = new ControlFlowGraphBuilder<>(insts, adapter);
         return builder.build();
     }

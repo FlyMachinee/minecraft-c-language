@@ -1,8 +1,8 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg;
+package net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction;
 
 import java.util.Optional;
 
-public interface ControlFlowGraphAdapter<I extends AbstractInstruction> {
+public interface InstructionTraits<I extends AbstractInstruction> {
 
     Optional<String> labelOf(I inst);
 

@@ -3,8 +3,8 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algor
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraph;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
 import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacInstruction;
+import net.flymachine.minecraftclanguage.content.logic.compiler.ir.inst.TacTraits;
 import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.algorithm.common.FunctionContext;
-import net.flymachine.minecraftclanguage.content.logic.compiler.optimizer.cfg.TacAdapter;
 
 import java.util.HashSet;
 import java.util.Optional;
@@ -18,7 +18,7 @@ public final class UselessLabelElimination implements SimpleTraversalPass {
         Set<String> labels = new HashSet<>(cfg.labelToIdMap().keySet());
 
         for (BasicBlock<TacInstruction> block : cfg.blocks()) {
-            Optional<String> targetOpt = TacAdapter.INSTANCE.targetOf(block.lastInstruction());
+            Optional<String> targetOpt = TacTraits.INSTANCE.targetOf(block.lastInstruction());
             targetOpt.ifPresent(labels::remove);
         }
 

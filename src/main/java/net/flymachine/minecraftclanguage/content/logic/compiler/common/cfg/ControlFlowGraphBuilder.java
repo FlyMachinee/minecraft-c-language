@@ -4,6 +4,8 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.EntryNode;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.ExitNode;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.GraphNode;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction.AbstractInstruction;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction.InstructionTraits;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -13,11 +15,11 @@ import java.util.Map;
 
 public final class ControlFlowGraphBuilder<I extends AbstractInstruction> {
     private final List<I> body;
-    private final ControlFlowGraphAdapter<I> adapter;
+    private final InstructionTraits<I> adapter;
     private final Map<String, Integer> labelToId = new HashMap<>();
     private int nextId = 2;
 
-    public ControlFlowGraphBuilder(List<I> body, ControlFlowGraphAdapter<I> adapter) {
+    public ControlFlowGraphBuilder(List<I> body, InstructionTraits<I> adapter) {
         this.body = body;
         this.adapter = adapter;
     }

@@ -1,4 +1,4 @@
-package net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg;
+package net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction;
 
 import java.io.PrintStream;
 

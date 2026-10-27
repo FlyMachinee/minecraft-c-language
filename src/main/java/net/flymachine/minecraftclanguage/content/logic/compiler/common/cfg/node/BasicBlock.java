@@ -1,6 +1,6 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node;
 
-import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.AbstractInstruction;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.instruction.AbstractInstruction;
 
 import java.util.List;
 
