@@ -18,9 +18,9 @@ public class BranchIfCCNotZero implements HighLevelInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("if $");
+        stream.print("ifnz $");
         stream.print(cc);
-        stream.print(" != 0 goto ");
+        stream.print(" goto ");
         stream.print(target);
     }
 

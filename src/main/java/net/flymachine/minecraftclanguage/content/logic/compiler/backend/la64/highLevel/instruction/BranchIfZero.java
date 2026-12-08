@@ -32,9 +32,9 @@ public class BranchIfZero implements HighLevelInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("if ");
+        stream.print("ifz ");
         cond.dumpPretty(stream);
-        stream.print(" == 0 goto ");
+        stream.print(" goto ");
         stream.print(target);
         stream.print(" [");
         stream.print(asmType);

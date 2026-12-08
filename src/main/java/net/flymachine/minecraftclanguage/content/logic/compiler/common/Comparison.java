@@ -13,4 +13,16 @@ public enum Comparison {
             case GREATER_EQUAL -> BinaryOperator.GREATER_OR_EQUAL;
         };
     }
+
+    @Override
+    public String toString() {
+        return switch (this) {
+            case EQUAL -> "==";
+            case NOT_EQUAL -> "!=";
+            case LESS -> "<";
+            case GREATER -> ">";
+            case LESS_EQUAL -> "<=";
+            case GREATER_EQUAL -> ">=";
+        };
+    }
 }

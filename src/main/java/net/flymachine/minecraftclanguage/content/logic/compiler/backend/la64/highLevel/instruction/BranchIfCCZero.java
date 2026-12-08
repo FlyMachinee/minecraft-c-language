@@ -19,9 +19,9 @@ public class BranchIfCCZero implements HighLevelInstruction {
         if (indentFirstLine) {
             indent(stream, indentLevel);
         }
-        stream.print("if $");
+        stream.print("ifz $");
         stream.print(cc);
-        stream.print(" == 0 goto ");
+        stream.print(" goto ");
         stream.print(target);
     }
 

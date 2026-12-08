@@ -1,8 +1,9 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction;
 
-import java.io.PrintStream;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.AsmType;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.HighLevelOperand;
+
+import java.io.PrintStream;
 
 /**
  * 如有需要，会将 lhs 加载至 T0/FT0，rhs 加载至 T1/FT1，结果存放在 T0/FT0
@@ -52,8 +53,8 @@ public class DivOrMod implements HighLevelInstruction {
         dst.dumpPretty(stream);
         stream.print(" = ");
         lhs.dumpPretty(stream);
-        stream.print(isDiv ? "/" : "%");
-        if (isUnsigned) stream.print("u");
+        stream.print(isDiv ? " /" : " %");
+        if (isUnsigned) { stream.print("u"); }
         stream.print(" ");
         rhs.dumpPretty(stream);
         stream.print(" [");
