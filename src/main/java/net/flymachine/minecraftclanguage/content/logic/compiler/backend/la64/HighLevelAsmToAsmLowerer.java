@@ -1046,7 +1046,7 @@ public final class HighLevelAsmToAsmLowerer implements HighLevelVisitor<Void> {
         }
         if (toLoad instanceof Immediate immediate) {
             // 立即数，加载到 fallback 寄存器
-            if (immediate.value() == 0) {
+            if (immediate.value() == 0 && asmType != AsmType.DOUBLE) {
                 return ZERO;
             }
             loadImm(fallback, immediate, tmp);
