@@ -49,7 +49,7 @@ public final class ReachingCopiesAnalysis {
 
         DataFlowProblem problem = new ReachingCopiesProblem(cfg);
         DataFlowResult result = DataFlowSolver.solve(problem, cfg, n);
-        return new ReachingCopiesResult(result.befores(), result.afters(), interner);
+        return new ReachingCopiesResult(result, interner);
     }
 
     private final class ReachingCopiesProblem implements DataFlowProblem {

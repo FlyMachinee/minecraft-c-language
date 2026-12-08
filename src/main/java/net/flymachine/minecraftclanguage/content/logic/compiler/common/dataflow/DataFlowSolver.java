@@ -18,6 +18,7 @@ public final class DataFlowSolver {
     public static <I extends AbstractInstruction> DataFlowResult solve(
         DataFlowProblem problem, ControlFlowGraph<I> cfg, int n) {
         int slotCount = cfg.slotCount();
+        // 数据流流向由 before -> after
         BitSet[] befores = new BitSet[slotCount];
         BitSet[] afters = new BitSet[slotCount];
         for (int i = 0; i < slotCount; i++) {
@@ -81,7 +82,11 @@ public final class DataFlowSolver {
             }
         }
 
-        return new DataFlowResult(befores, afters);
+        if (problem.direction() == DataFlowProblem.Direction.FORWARD) {
+            return new DataFlowResult(befores, afters);
+        } else {
+            return new DataFlowResult(afters, befores);
+        }
     }
 
     private static void meet(DataFlowProblem problem, BitSet[] afters, List<Integer> toMeet, int n, BitSet before) {

@@ -27,11 +27,11 @@ public final class LivenessAnalysis {
 
     private LivenessAnalysis() { }
 
-    public static LivenessResult analyze(FunctionContext ctx) {
+    public static DataFlowResult analyze(FunctionContext ctx) {
         return new LivenessAnalysis().run(ctx);
     }
 
-    private LivenessResult run(FunctionContext ctx) {
+    private DataFlowResult run(FunctionContext ctx) {
         ControlFlowGraph<TacInstruction> cfg = ctx.cfg();
         int slotCount = cfg.slotCount();
         this.useB = new BitSet[slotCount];
@@ -46,8 +46,7 @@ public final class LivenessAnalysis {
         int n = ctx.interner().size();
 
         DataFlowProblem problem = new LivenessProblem(ctx);
-        DataFlowResult result = DataFlowSolver.solve(problem, cfg, n);
-        return new LivenessResult(result.afters(), result.befores());
+        return DataFlowSolver.solve(problem, cfg, n);
     }
 
     private final class LivenessProblem implements DataFlowProblem {
