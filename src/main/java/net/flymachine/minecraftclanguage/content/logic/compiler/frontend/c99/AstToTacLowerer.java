@@ -1074,6 +1074,9 @@ public final class AstToTacLowerer implements
     }
 
     private TacValue cast(TacValue toCast, Type targetType, Type originType) {
+        targetType = targetType.removeConst();
+        originType = originType.removeConst();
+
         if (targetType.isCompatible(originType)) {
             return toCast;
         }
@@ -1110,6 +1113,7 @@ public final class AstToTacLowerer implements
             switch (originBasic.primitive()) {
                 case SIGNED_CHAR, CHAR, INT, LONG -> emitTac(new TacIntToDouble(toCast, dst));
                 case UNSIGNED_CHAR, UNSIGNED_INT, UNSIGNED_LONG -> emitTac(new TacUnsignedIntToDouble(toCast, dst));
+                default -> throw new IllegalStateException("Unexpected primitive: " + originBasic.primitive());
             }
             return dst;
         }
@@ -1117,6 +1121,7 @@ public final class AstToTacLowerer implements
             switch (targetBasic.primitive()) {
                 case SIGNED_CHAR, CHAR, INT, LONG -> emitTac(new TacDoubleToInt(toCast, dst));
                 case UNSIGNED_CHAR, UNSIGNED_INT, UNSIGNED_LONG -> emitTac(new TacDoubleToUnsignedInt(toCast, dst));
+                default -> throw new IllegalStateException("Unexpected primitive: " + originBasic.primitive());
             }
             return dst;
         }
