@@ -11,6 +11,11 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.hig
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.HighLevelOperand;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.Pseudo;
+import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.common.OperandInterner;
+import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.common.ProcedureContext;
+import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.liveness.LivenessAnalysis;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow.DataFlowResult;
 
 import java.util.*;
 
@@ -28,33 +33,36 @@ public final class SimpleLinearAllocator {
         this.symbolTable = symbolTable;
     }
 
-    public void allocate(HighLevelFunction func) {
-        Map<Pseudo, Integer> integerAlloc = allocate(func, true, GPR_ALLOWS.length);
-        Map<Pseudo, Integer> floatingAlloc = allocate(func, false, FPR_ALLOWS.length);
+    public void allocate(ProcedureContext ctx) {
+        DataFlowResult liveness = LivenessAnalysis.analyze(ctx);
+
+        Map<Pseudo, Integer> integerAlloc = allocate(ctx, liveness, true, GPR_ALLOWS.length);
+        Map<Pseudo, Integer> floatingAlloc = allocate(ctx, liveness, false, FPR_ALLOWS.length);
 
         // 进行操作数替换
-        PseudoReplacer.replace(func, integerAlloc, GPR_ALLOWS);
-        PseudoReplacer.replace(func, floatingAlloc, FPR_ALLOWS);
+        PseudoReplacer.replace(ctx.func(), integerAlloc, GPR_ALLOWS);
+        PseudoReplacer.replace(ctx.func(), floatingAlloc, FPR_ALLOWS);
 
         // 将分配使用的寄存器写入函数信息
-        func.savedRegisters.addAll(
+        ctx.func().savedRegisters.addAll(
             integerAlloc.values().stream().distinct().sorted().map(i -> GPR_ALLOWS[i]).toList());
-        func.savedRegisters.addAll(
+        ctx.func().savedRegisters.addAll(
             floatingAlloc.values().stream().distinct().sorted().map(i -> FPR_ALLOWS[i]).toList());
     }
 
     @SuppressWarnings({"UnstableApiUsage"})
-    private Map<Pseudo, Integer> allocate(HighLevelFunction func, boolean allocateGpr, int regCount) {
-        // 已按 start 升序
-        List<LiveRange> liveRanges = LiveRangeCollector.collect(func, symbolTable, allocateGpr);
+    private Map<Pseudo, Integer> allocate(ProcedureContext ctx, DataFlowResult liveness, boolean allocateGpr,
+        int regCount) {
+
+        BitSet candidates = collectCandidates(ctx, allocateGpr);
+        List<LiveRange> liveRanges = collectRanges(ctx, liveness, candidates);
 
         IntHeapPriorityQueue freeRegisters = new IntHeapPriorityQueue();
         for (int i = 0; i < regCount; ++i) {
             freeRegisters.enqueue(i);
         }
         MinMaxPriorityQueue<LiveRange> active =
-            MinMaxPriorityQueue.<LiveRange>orderedBy(
-                Comparator.comparingInt(lr -> lr.end)).create();
+            MinMaxPriorityQueue.<LiveRange>orderedBy(Comparator.comparingInt(lr -> lr.end)).create();
         Map<Pseudo, Integer> allocation = new HashMap<>();
 
         for (LiveRange lr : liveRanges) {
@@ -89,7 +97,87 @@ public final class SimpleLinearAllocator {
         return allocation;
     }
 
-    private static class LiveRange {
+    private BitSet collectCandidates(ProcedureContext ctx, boolean allocateGpr) {
+        BitSet candidates = new BitSet();
+        OperandInterner interner = ctx.interner();
+
+        for (int id = 0; id < interner.size(); id++) {
+            String name = interner.pseudoAt(id).name();
+            BackendSymbolTable.ObjectEntry entry = (BackendSymbolTable.ObjectEntry) symbolTable.get(name);
+            boolean typeAllowed = entry.asmType() == AsmType.DOUBLE ^ allocateGpr;
+            if (typeAllowed && !entry.isStatic()) {
+                candidates.set(id);
+            }
+        }
+        candidates.andNot(ctx.addressTakenPseudos());
+        return candidates;
+    }
+
+    private static List<LiveRange> collectRanges(ProcedureContext ctx, DataFlowResult liveness, BitSet candidates) {
+        OperandInterner interner = ctx.interner();
+        LiveRange[] pseudos = new LiveRange[interner.size()];
+        BitSet live = new BitSet();
+        BitSet use = new BitSet();
+        BitSet def = new BitSet();
+        BitSet tmp = new BitSet();
+
+        List<BasicBlock<HighLevelInstruction>> blocks = ctx.cfg().blocks();
+        // 从函数开头编号，每条指令先读后写，标签不占位置
+        int position = 2 * blocks.stream().mapToInt(block -> block.instructions().size()).sum();
+
+        // 倒序处理每个基本块，倒序处理其内部指令
+        // 使 position 与实际的逻辑位置保持一致
+        for (int i = blocks.size() - 1; i >= 0; i--) {
+            BasicBlock<HighLevelInstruction> block = blocks.get(i);
+            live.clear();
+            live.or(liveness.out(block.id()));
+
+            for (int j = block.instructions().size() - 1; j >= 0; j--) {
+                HighLevelInstruction inst = block.instructions().get(j);
+                use.clear();
+                def.clear();
+                ctx.collector().collect(inst, use, def);
+
+                // 写入点
+                tmp.clear();
+                tmp.or(live);
+                tmp.or(def);
+                tmp.and(candidates); // 仅分配非 aliased pseudo
+                markPosition(interner, pseudos, tmp, --position);
+
+                // 回推活跃信息
+                live.andNot(def);
+                live.or(use);
+
+                // 读取点
+                tmp.clear();
+                tmp.or(live);
+                tmp.and(candidates);
+                markPosition(interner, pseudos, tmp, --position);
+            }
+        }
+
+        List<LiveRange> ranges = new ArrayList<>();
+        for (LiveRange range : pseudos) {
+            if (range != null) {
+                ranges.add(range);
+            }
+        }
+        ranges.sort(Comparator.comparingInt(range -> range.start));
+        return ranges;
+    }
+
+    private static void markPosition(OperandInterner interner, LiveRange[] pseudos, BitSet live, int position) {
+        for (int id = live.nextSetBit(0); id >= 0; id = live.nextSetBit(id + 1)) {
+            if (pseudos[id] == null) {
+                pseudos[id] = new LiveRange(position, position, interner.pseudoAt(id));
+            } else {
+                pseudos[id].start = position;
+            }
+        }
+    }
+
+    private static final class LiveRange {
         int start;
         int end;
         final Pseudo pseudo;
@@ -98,320 +186,6 @@ public final class SimpleLinearAllocator {
             this.start = start;
             this.end = end;
             this.pseudo = pseudo;
-        }
-    }
-
-    private static class LiveRangeCollector implements HighLevelVisitor<Void> {
-        Map<Pseudo, LiveRange> pseudos;
-        Set<Pseudo> escaped;
-        boolean allocateGpr;
-        BackendSymbolTable symbolTable;
-
-        private LiveRangeCollector(BackendSymbolTable symbolTable, boolean allocateGpr) {
-            this.pseudos = new HashMap<>();
-            this.escaped = new HashSet<>();
-            this.allocateGpr = allocateGpr;
-            this.symbolTable = symbolTable;
-        }
-
-        public static List<LiveRange> collect(
-            HighLevelFunction func, BackendSymbolTable symbolTable, boolean allocateGpr) {
-
-            LiveRangeCollector collector = new LiveRangeCollector(symbolTable, allocateGpr);
-            collector.collectInner(func);
-            return collector.pseudos
-                .values().stream()
-                .sorted(Comparator.comparingInt(lr -> lr.start)).toList();
-        }
-
-        int position = 0;
-
-        private void collectInner(HighLevelFunction func) {
-            for (HighLevelInstruction inst : func.insts) {
-                inst.accept(this);
-            }
-        }
-
-        private void visitOperand(HighLevelOperand operand, AsmType asmType) {
-            if (operand instanceof Pseudo pseudo && asmType instanceof AsmType.PrimitiveType primitive) {
-                if (allocateGpr == (primitive.p() != AsmType.Primitive.DOUBLE)) {
-                    update(pseudo);
-                }
-            }
-        }
-
-        private void visitIntegerOperand(HighLevelOperand operand) {
-            if (allocateGpr && operand instanceof Pseudo pseudo) {
-                update(pseudo);
-            }
-        }
-
-        private void visitFloatingOperand(HighLevelOperand operand) {
-            if (!allocateGpr && operand instanceof Pseudo pseudo) {
-                update(pseudo);
-            }
-        }
-
-        private void update(Pseudo pseudo) {
-            if (escaped.contains(pseudo)) {
-                return;
-            }
-            if (!pseudos.containsKey(pseudo)) {
-                BackendSymbolTable.Entry entry = symbolTable.get(pseudo.name());
-                if (entry == null) {
-                    throw new IllegalStateException("Undefined symbol: " + pseudo.name());
-                }
-                if (entry instanceof BackendSymbolTable.FuncEntry) {
-                    escaped.add(pseudo);
-                    return;
-                }
-                BackendSymbolTable.ObjectEntry objectEntry = (BackendSymbolTable.ObjectEntry) entry;
-                if (objectEntry.isStatic()) {
-                    escaped.add(pseudo);
-                    return;
-                }
-                pseudos.put(pseudo, new LiveRange(position, position, pseudo));
-            } else {
-                LiveRange range = pseudos.get(pseudo);
-                // 请保证 line 只增不减
-                range.end = position;
-            }
-        }
-
-        private void escape(HighLevelOperand operand) {
-            if (operand instanceof Pseudo pseudo) {
-                escaped.add(pseudo);
-                pseudos.remove(pseudo);
-            }
-        }
-
-        @Override
-        public Void visit(Move inst) {
-            visitOperand(inst.src, inst.asmType);
-            ++position;
-            visitOperand(inst.dst, inst.asmType);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(Ret inst) {
-            return null;
-        }
-
-        @Override
-        public Void visit(Binary inst) {
-            visitOperand(inst.lhs, inst.asmType);
-            visitOperand(inst.rhs, inst.asmType);
-            ++position;
-            visitOperand(inst.dst, inst.asmType);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(AddSi12 inst) {
-            visitIntegerOperand(inst.src);
-            ++position;
-            visitIntegerOperand(inst.dst);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(Label inst) {
-            return null;
-        }
-
-        @Override
-        public Void visit(Branch inst) {
-            return null;
-        }
-
-        @Override
-        public Void visit(BranchIfZero inst) {
-            visitIntegerOperand(inst.cond);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(BranchIfNotZero inst) {
-            visitIntegerOperand(inst.cond);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(BranchIfComparison inst) {
-            visitIntegerOperand(inst.lhs);
-            visitIntegerOperand(inst.rhs);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(Call inst) {
-            return null;
-        }
-
-        @Override
-        public Void visit(Compare inst) {
-            visitIntegerOperand(inst.lhs);
-            visitIntegerOperand(inst.rhs);
-            ++position;
-            visitIntegerOperand(inst.dst);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(DivOrMod inst) {
-            visitOperand(inst.lhs, inst.asmType);
-            visitOperand(inst.rhs, inst.asmType);
-            ++position;
-            visitOperand(inst.dst, inst.asmType);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(BitwiseShift inst) {
-            visitIntegerOperand(inst.lhs);
-            visitIntegerOperand(inst.rhs);
-            ++position;
-            visitIntegerOperand(inst.dst);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(Bitwise inst) {
-            visitIntegerOperand(inst.lhs);
-            visitIntegerOperand(inst.rhs);
-            ++position;
-            visitIntegerOperand(inst.dst);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(ZeroExtend inst) {
-            visitIntegerOperand(inst.src);
-            ++position;
-            visitIntegerOperand(inst.dst);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(SignExtend inst) {
-            visitIntegerOperand(inst.src);
-            ++position;
-            visitIntegerOperand(inst.dst);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(DoubleFromInt inst) {
-            visitIntegerOperand(inst.src);
-            ++position;
-            visitFloatingOperand(inst.dst);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(DoubleToIntRoundZero inst) {
-            visitFloatingOperand(inst.src);
-            ++position;
-            visitIntegerOperand(inst.dst);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(CompareDouble inst) {
-            visitFloatingOperand(inst.lhs);
-            visitFloatingOperand(inst.rhs);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(GetCC inst) {
-            visitIntegerOperand(inst.dst);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(BranchIfCCZero inst) {
-            return null;
-        }
-
-        @Override
-        public Void visit(BranchIfCCNotZero inst) {
-            return null;
-        }
-
-        @Override
-        public Void visit(DoubleNegate inst) {
-            visitFloatingOperand(inst.src);
-            ++position;
-            visitFloatingOperand(inst.dst);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(LoadAddress inst) {
-            escape(inst.obj);
-            visitIntegerOperand(inst.dst);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(Load inst) {
-            visitIntegerOperand(inst.ptr);
-            visitIntegerOperand(inst.offset);
-            ++position;
-            visitOperand(inst.dst, inst.dstAsmType);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(Store inst) {
-            visitIntegerOperand(inst.ptr);
-            visitIntegerOperand(inst.offset);
-            visitOperand(inst.src, inst.srcAsmType);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(AddLeftShift inst) {
-            visitIntegerOperand(inst.base);
-            visitIntegerOperand(inst.index);
-            ++position;
-            visitIntegerOperand(inst.dst);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(CallIndirect inst) {
-            visitIntegerOperand(inst.funcPtr);
-            ++position;
-            return null;
-        }
-
-        @Override
-        public Void visit(CopyByteArray inst) {
-            return null;
         }
     }
 
