@@ -1,5 +1,7 @@
 package net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv;
 
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.FloatingPointRegister;
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.GeneralPurposeRegister;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.AsmType;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.record.Field;
@@ -8,10 +10,15 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 
+import static net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.FloatingPointRegister.*;
+import static net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.GeneralPurposeRegister.*;
+
 public final class CallingConvention {
 
-    public static final int MAX_GAR = 8;
-    public static final int MAX_FAR = 8;
+    public static final GeneralPurposeRegister[] GAR_REGS = {A0, A1, A2, A3, A4, A5, A6, A7};
+    public static final FloatingPointRegister[] FAR_REGS = {FA0, FA1, FA2, FA3, FA4, FA5, FA6, FA7};
+    public static final int MAX_GAR = GAR_REGS.length;
+    public static final int MAX_FAR = FAR_REGS.length;
     public static final int GRLEN = 8;
 
     private CallingConvention() { }
