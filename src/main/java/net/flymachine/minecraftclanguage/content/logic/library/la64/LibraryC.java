@@ -3,6 +3,7 @@ package net.flymachine.minecraftclanguage.content.logic.library.la64;
 import net.flymachine.minecraftclanguage.content.logic.assembler.la64.LA64Assembler;
 import net.flymachine.minecraftclanguage.content.logic.assembler.la64.assembly.LA64Assembly;
 import net.flymachine.minecraftclanguage.content.logic.compiler.C99ToLA64Compiler;
+import net.flymachine.minecraftclanguage.content.logic.compiler.CompilerOptions;
 import net.flymachine.minecraftclanguage.content.logic.device.la64.Teletypewriter;
 import net.flymachine.minecraftclanguage.content.logic.object.la64.LA64Object;
 
@@ -327,7 +328,12 @@ public final class LibraryC {
                           """;
         libcCode = String.format(libcCode, Teletypewriter.BASE_ADDRESS);
 
-        LA64Assembly libcAssembly = compiler.compile(libcCode);
+        CompilerOptions options = new CompilerOptions(
+            new CompilerOptions.OptimizationOptions(CompilerOptions.OptimizationLevel.O0),
+            CompilerOptions.DumpOptions.DEFAULT,
+            CompilerOptions.DebugOptions.DEFAULT
+        );
+        LA64Assembly libcAssembly = compiler.compile(libcCode, options);
         LIB_C = assembler.assemble(libcAssembly);
     }
 }
