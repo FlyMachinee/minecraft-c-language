@@ -5,7 +5,6 @@ import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp6
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.Signature;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.Slot;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.isa.instruction.LA64FloatCompareCondition;
-import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.FloatingPointRegister;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.GeneralPurposeRegister;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.util.BitMath;
 import net.flymachine.minecraftclanguage.content.logic.assembler.la64.LA64Assembler;
@@ -44,7 +43,8 @@ import java.util.Map;
 
 import static net.flymachine.minecraftclanguage.content.logic.architecture.la64.isa.instruction.LA64FloatCompareCondition.*;
 import static net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.ConditionFlagRegister.FCC0;
-import static net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.FloatingPointRegister.*;
+import static net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.FloatingPointRegister.FT0;
+import static net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.FloatingPointRegister.FT1;
 import static net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.GeneralPurposeRegister.*;
 
 public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
@@ -77,13 +77,18 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
         for (SymbolTable.Entry entry : symbolTable.getEntries()) {
             String name = entry.id.name;
             if (entry.attr instanceof SymbolTable.Entry.FuncAttr) {
-                boolean onStack = false;
                 FunctionType funcType = (FunctionType) entry.type;
-                if (funcType.returnType().isComplete()) {
-                    Placement retPlacement = CallingConvention.allocateReturn(funcType.returnType());
-                    onStack = retPlacement instanceof Placement.ByReference;
+                boolean isDummy =
+                    (!funcType.returnType().isComplete() && !funcType.returnType().isVoid()) ||
+                    (!funcType.hasNoParameters() && funcType.parameterTypes().stream().anyMatch(t -> !t.isComplete()));
+                if (isDummy) {
+                    assert !entry.attr.isDefinition();
+                    backendSymbolTable.put(name, new BackendSymbolTable.FuncEntry(false, Signature.DUMMY));
+                } else {
+                    Signature signature = CallingConvention.allocate(funcType);
+                    backendSymbolTable.put(
+                        name, new BackendSymbolTable.FuncEntry(entry.attr.isDefinition(), signature));
                 }
-                backendSymbolTable.put(name, new BackendSymbolTable.FuncEntry(entry.attr.isDefinition(), onStack));
             } else if (entry.attr instanceof SymbolTable.Entry.ConstantAttr) {
                 AsmType asmType = entry.type.toAsmType();
                 backendSymbolTable.put(name, new BackendSymbolTable.ObjectEntry(asmType, true, true));
@@ -109,9 +114,6 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
     }
 
     private List<HighLevelInstruction> target;
-
-    private static final GeneralPurposeRegister[] GPR_ARGS = {A0, A1, A2, A3, A4, A5, A6, A7};
-    private static final FloatingPointRegister[] FPR_ARGS = {FA0, FA1, FA2, FA3, FA4, FA5, FA6, FA7};
 
     private long maxCallStackArgSize;
 
@@ -181,7 +183,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
                         AsmType.ByteArray ba = (AsmType.ByteArray) slot.type();
                         if (slot instanceof Slot.GAR gar) {
                             // 通过寄存器传递的小结构体/联合体
-                            copyBytesFromReg((int) ba.size(), GPR_ARGS[gar.index()], dstMem);
+                            copyBytesFromReg((int) ba.size(), CallingConvention.GAR_REGS[gar.index()], dstMem);
                         } else if (slot instanceof Slot.Stack stack) {
                             // 通过栈传递的小结构体/联合体
                             copyBytesMemToMem(ba,
@@ -256,7 +258,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
                         // 非 1 2 4 8 长度，特殊处理
                         AsmType.ByteArray ba = (AsmType.ByteArray) slot.type();
                         Slot.GAR gar = (Slot.GAR) slot;
-                        copyBytesToReg((int) ba.size(), valMem, GPR_ARGS[gar.index()]);
+                        copyBytesToReg((int) ba.size(), valMem, CallingConvention.GAR_REGS[gar.index()]);
                     }
                     valMem = new PseudoMemory(valMem.name(), valMem.offset() + 8);
                 }
@@ -531,9 +533,9 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
 
     private HighLevelOperand lowerSlot(Slot slot, boolean isCaller) {
         if (slot instanceof Slot.GAR gar) {
-            return GPR_ARGS[gar.index()];
+            return CallingConvention.GAR_REGS[gar.index()];
         } else if (slot instanceof Slot.FAR far) {
-            return FPR_ARGS[far.index()];
+            return CallingConvention.FAR_REGS[far.index()];
         } else if (slot instanceof Slot.Stack stack) {
             return new Memory(isCaller ? SP : FP, stack.offset());
         } else {
@@ -609,7 +611,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
                         AsmType.ByteArray ba = (AsmType.ByteArray) slot.type();
                         if (slot instanceof Slot.GAR gar) {
                             // 通过寄存器传递的小结构体/联合体
-                            copyBytesToReg((int) ba.size(), argMem, GPR_ARGS[gar.index()]);
+                            copyBytesToReg((int) ba.size(), argMem, CallingConvention.GAR_REGS[gar.index()]);
                         } else if (slot instanceof Slot.Stack stack) {
                             // 通过栈传递的小结构体/联合体
                             copyBytesMemToMem(ba,
@@ -660,7 +662,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
                     // 非 1 2 4 8 长度，特殊处理
                     AsmType.ByteArray ba = (AsmType.ByteArray) slot.type();
                     Slot.GAR gar = (Slot.GAR) slot;
-                    copyBytesFromReg((int) ba.size(), GPR_ARGS[gar.index()], dstMem);
+                    copyBytesFromReg((int) ba.size(), CallingConvention.GAR_REGS[gar.index()], dstMem);
                 }
                 dstMem = new PseudoMemory(dstMem.name(), dstMem.offset() + 8);
             }

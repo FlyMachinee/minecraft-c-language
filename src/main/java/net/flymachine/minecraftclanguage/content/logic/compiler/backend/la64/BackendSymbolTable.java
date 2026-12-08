@@ -1,5 +1,6 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64;
 
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.Signature;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.AsmType;
 
 import java.io.PrintStream;
@@ -39,7 +40,7 @@ public final class BackendSymbolTable {
 
     public record ObjectEntry(AsmType asmType, boolean isStatic, boolean isConstant) implements Entry { }
 
-    public record FuncEntry(boolean defined, boolean returnOnStack) implements Entry { }
+    public record FuncEntry(boolean defined, Signature signature) implements Entry { }
 
     private static final String[] GROUPS = {"functions", "statics", "autos"};
 
@@ -85,8 +86,7 @@ public final class BackendSymbolTable {
 
     private static String attrString(Entry e) {
         if (e instanceof FuncEntry f) {
-            return (f.defined() ? "defined" : "declared")
-                   + (f.returnOnStack() ? ", return-on-stack" : "");
+            return (f.defined() ? "defined" : "declared") + " " + f.signature;
         }
         if (e instanceof ObjectEntry o) {
             return (o.isConstant() ? "constexpr, " : "")
