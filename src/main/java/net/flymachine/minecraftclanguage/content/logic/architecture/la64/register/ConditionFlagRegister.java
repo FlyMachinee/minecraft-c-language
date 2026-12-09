@@ -41,6 +41,21 @@ public enum ConditionFlagRegister implements LA64Register {
     }
 
     @Override
+    public boolean isStatic() {
+        throw new UnsupportedOperationException("Condition flag registers do not have static properties");
+    }
+
+    @Override
+    public boolean isArgument() {
+        throw new UnsupportedOperationException("Condition flag registers do not have argument properties");
+    }
+
+    @Override
+    public boolean isTemporary() {
+        throw new UnsupportedOperationException("Condition flag registers do not have temporary properties");
+    }
+
+    @Override
     public String toString() {
         return getPrimaryName();
     }

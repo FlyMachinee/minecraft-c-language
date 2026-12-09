@@ -69,6 +69,21 @@ public enum GeneralPurposeRegister implements LA64Register, HighLevelOperand {
     }
 
     @Override
+    public boolean isStatic() {
+        return number >= S0.number && number <= S8.number;
+    }
+
+    @Override
+    public boolean isArgument() {
+        return number >= A0.number && number <= A7.number;
+    }
+
+    @Override
+    public boolean isTemporary() {
+        return number >= T0.number && number <= T8.number;
+    }
+
+    @Override
     public String toString() {
         return getPrimaryName();
     }

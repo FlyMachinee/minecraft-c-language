@@ -69,6 +69,21 @@ public enum FloatingPointRegister implements LA64Register, HighLevelOperand {
     }
 
     @Override
+    public boolean isStatic() {
+        return this.number >= FS0.number && this.number <= FS7.number;
+    }
+
+    @Override
+    public boolean isArgument() {
+        return this.number >= FA0.number && this.number <= FA7.number;
+    }
+
+    @Override
+    public boolean isTemporary() {
+        return this.number >= FT0.number && this.number <= FT15.number;
+    }
+
+    @Override
     public String toString() {
         return getPrimaryName();
     }

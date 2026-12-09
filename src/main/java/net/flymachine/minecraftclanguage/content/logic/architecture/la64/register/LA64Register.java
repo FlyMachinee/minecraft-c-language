@@ -31,5 +31,11 @@ public interface LA64Register extends LA64AsmOperand {
     enum RegType {
         GPR, FPR, CFR
     }
+
+    boolean isStatic();
+
+    boolean isArgument();
+
+    boolean isTemporary();
 }
 
