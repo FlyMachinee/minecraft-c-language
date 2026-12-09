@@ -204,8 +204,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
             instruction.accept(this);
         }
         functionSignature = null;
-        HighLevelFunction function =
-            new HighLevelFunction(tacFunction.name, tacFunction.global, returnBigStruct, target);
+        HighLevelFunction function = new HighLevelFunction(tacFunction.name, tacFunction.global, signature, target);
         function.maxCallStackArgSize = maxCallStackArgSize;
         return function;
     }
@@ -676,7 +675,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
         SymbolTable.Entry entry = symbolTable.get(inst.funcDesignator);
         Signature signature = CallingConvention.allocate((FunctionType) entry.type);
         passArguments(inst.args, inst.dst, signature);
-        target.add(new Call(inst.funcDesignator));
+        target.add(new Call(inst.funcDesignator, signature));
         if (inst.dst != null) {
             getReturnValue(inst.dst, signature);
         }
@@ -995,7 +994,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
         FunctionType ft = (FunctionType) ((PointerType) funcType).referencedType();
         Signature signature = CallingConvention.allocate(ft);
         passArguments(inst.args, inst.dst, signature);
-        target.add(new CallIndirect(lowerValue(inst.funcPtr)));
+        target.add(new CallIndirect(lowerValue(inst.funcPtr), signature));
         if (inst.dst != null) {
             getReturnValue(inst.dst, signature);
         }

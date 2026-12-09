@@ -35,7 +35,7 @@ public final class ReplacePseudoOperandPass implements HighLevelVisitor<Void> {
     }
 
     private void runOnFunction(HighLevelFunction function) {
-        long usedSize = function.savedRegisters.size() * 8L + (function.returnBigStruct ? 8 : 0);
+        long usedSize = function.savedRegisters.size() * 8L + (function.returnBigStruct() ? 8 : 0);
         stackOffset = -usedSize;
         for (HighLevelInstruction inst : function.insts) {
             inst.accept(this);

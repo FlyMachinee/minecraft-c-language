@@ -1,5 +1,7 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel;
 
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.Placement;
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.Signature;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.GeneralPurposeRegister;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.LA64Register;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction.HighLevelInstruction;
@@ -28,8 +30,9 @@ import java.util.List;
  */
 
 public class HighLevelFunction implements HighLevelTopLevel {
-    public String name;
-    public boolean global;
+    public final String name;
+    public final boolean global;
+    public final Signature signature;
     public List<HighLevelInstruction> insts;
 
     /**
@@ -41,11 +44,6 @@ public class HighLevelFunction implements HighLevelTopLevel {
      * 是否使用帧指针 $fp 寻址
      */
     public final boolean useFp = true;
-
-    /**
-     * 函数返回大结构体，其返回结构体的地址保存在 fp-8 处
-     */
-    public final boolean returnBigStruct;
 
     /**
      * 保存的寄存器，默认为 $ra 和 $fp
@@ -62,17 +60,24 @@ public class HighLevelFunction implements HighLevelTopLevel {
      */
     public long maxCallStackArgSize = 0;
 
-    public HighLevelFunction(String name, boolean global, boolean returnBigStruct, List<HighLevelInstruction> insts) {
+    public HighLevelFunction(String name, boolean global, Signature signature, List<HighLevelInstruction> insts) {
         this.name = name;
         this.global = global;
-        this.returnBigStruct = returnBigStruct;
+        this.signature = signature;
         this.insts = insts;
         this.savedRegisters.add(GeneralPurposeRegister.RA);
         this.savedRegisters.add(GeneralPurposeRegister.FP);
     }
 
+    /**
+     * 函数返回大结构体，其返回结构体的地址保存在 fp-8 处
+     */
+    public boolean returnBigStruct() {
+        return signature.ret() instanceof Placement.ByReference;
+    }
+
     public long getStackFrameSize() {
-        long size = savedRegisters.size() * 8L + (returnBigStruct ? 8L : 0L) + variableSize + maxCallStackArgSize;
+        long size = savedRegisters.size() * 8L + (returnBigStruct() ? 8L : 0L) + variableSize + maxCallStackArgSize;
         return (size + STACK_ALIGNMENT - 1) & -STACK_ALIGNMENT;
     }
 
