@@ -2,9 +2,8 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.re
 
 import com.google.common.collect.MinMaxPriorityQueue;
 import it.unimi.dsi.fastutil.ints.IntHeapPriorityQueue;
-import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.FloatingPointRegister;
-import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.GeneralPurposeRegister;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.LA64Register;
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.LA64RegisterResolver;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.BackendSymbolTable;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.AsmType;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.HighLevelFunction;
@@ -13,19 +12,14 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.hig
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.Pseudo;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.common.OperandInterner;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.common.ProcedureContext;
+import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.common.RegisterAllowance;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.liveness.LivenessAnalysis;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.BasicBlock;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow.DataFlowResult;
 
 import java.util.*;
 
-import static net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.FloatingPointRegister.*;
-import static net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.GeneralPurposeRegister.*;
-
 public final class SimpleLinearAllocator {
-
-    private final static GeneralPurposeRegister[] GPR_ALLOWS = {S0, S1, S2, S3, S4, S5, S6, S7, S8};
-    private final static FloatingPointRegister[] FPR_ALLOWS = {FS0, FS1, FS2, FS3, FS4, FS5, FS6, FS7};
 
     private final BackendSymbolTable symbolTable;
 
@@ -36,31 +30,31 @@ public final class SimpleLinearAllocator {
     public void allocate(ProcedureContext ctx) {
         DataFlowResult liveness = LivenessAnalysis.analyze(ctx);
 
-        Map<Pseudo, Integer> integerAlloc = allocate(ctx, liveness, true, GPR_ALLOWS.length);
-        Map<Pseudo, Integer> floatingAlloc = allocate(ctx, liveness, false, FPR_ALLOWS.length);
+        Map<Pseudo, LA64Register> integerAlloc = allocate(ctx, liveness, RegisterAllowance.GPR_ALLOWANCE);
+        Map<Pseudo, LA64Register> floatingAlloc = allocate(ctx, liveness, RegisterAllowance.FPR_ALLOWANCE);
 
         // 进行操作数替换
-        PseudoReplacer.replace(ctx.func(), integerAlloc, GPR_ALLOWS);
-        PseudoReplacer.replace(ctx.func(), floatingAlloc, FPR_ALLOWS);
+        PseudoReplacer.replace(ctx.func(), integerAlloc);
+        PseudoReplacer.replace(ctx.func(), floatingAlloc);
 
         // 将分配使用的寄存器写入函数信息
-        ctx.func().savedRegisters.addAll(
-            integerAlloc.values().stream().distinct().sorted().map(i -> GPR_ALLOWS[i]).toList());
-        ctx.func().savedRegisters.addAll(
-            floatingAlloc.values().stream().distinct().sorted().map(i -> FPR_ALLOWS[i]).toList());
+        ctx.func().savedRegisters.addAll(integerAlloc.values().stream().distinct().sorted().toList());
+        ctx.func().savedRegisters.addAll(floatingAlloc.values().stream().distinct().sorted().toList());
     }
 
     @SuppressWarnings({"UnstableApiUsage"})
-    private Map<Pseudo, Integer> allocate(ProcedureContext ctx, DataFlowResult liveness, boolean allocateGpr,
-        int regCount) {
+    private Map<Pseudo, LA64Register> allocate(ProcedureContext ctx, DataFlowResult liveness,
+        RegisterAllowance regAllow) {
 
-        BitSet candidates = collectCandidates(ctx, allocateGpr);
+        final boolean isGpr = regAllow.isGpr;
+        final LA64Register.RegType regType = isGpr ? LA64Register.RegType.GPR : LA64Register.RegType.FPR;
+        final LA64RegisterResolver resolver = LA64RegisterResolver.getInstance();
+
+        BitSet candidates = collectCandidates(ctx, isGpr);
         List<LiveRange> liveRanges = collectRanges(ctx, liveness, candidates);
 
-        IntHeapPriorityQueue freeRegisters = new IntHeapPriorityQueue();
-        for (int i = 0; i < regCount; ++i) {
-            freeRegisters.enqueue(i);
-        }
+        IntHeapPriorityQueue freeRegisters = new IntHeapPriorityQueue(
+            regAllow.staticReg.stream().mapToInt(LA64Register::getNumber).toArray());
         MinMaxPriorityQueue<LiveRange> active =
             MinMaxPriorityQueue.<LiveRange>orderedBy(Comparator.comparingInt(lr -> lr.end)).create();
         Map<Pseudo, Integer> allocation = new HashMap<>();
@@ -94,7 +88,14 @@ public final class SimpleLinearAllocator {
             }
         }
 
-        return allocation;
+        Map<Pseudo, LA64Register> result = new HashMap<>();
+        for (Map.Entry<Pseudo, Integer> entry : allocation.entrySet()) {
+            Pseudo pseudo = entry.getKey();
+            int regIndex = entry.getValue();
+            LA64Register reg = resolver.getRegister(regType, regIndex).orElseThrow();
+            result.put(pseudo, reg);
+        }
+        return result;
     }
 
     private BitSet collectCandidates(ProcedureContext ctx, boolean allocateGpr) {
@@ -189,11 +190,11 @@ public final class SimpleLinearAllocator {
         }
     }
 
-    private record PseudoReplacer(Map<Pseudo, Integer> allocation, LA64Register[] allows)
+    private record PseudoReplacer(Map<Pseudo, LA64Register> allocation)
         implements HighLevelVisitor<Void> {
 
-        public static void replace(HighLevelFunction func, Map<Pseudo, Integer> allocation, LA64Register[] allows) {
-            PseudoReplacer replacer = new PseudoReplacer(allocation, allows);
+        public static void replace(HighLevelFunction func, Map<Pseudo, LA64Register> allocation) {
+            PseudoReplacer replacer = new PseudoReplacer(allocation);
             replacer.replaceInner(func);
         }
 
@@ -205,8 +206,7 @@ public final class SimpleLinearAllocator {
 
         private HighLevelOperand replaceOperand(HighLevelOperand operand) {
             if (operand instanceof Pseudo pseudo && allocation.containsKey(pseudo)) {
-                int regIndex = allocation.get(pseudo);
-                operand = (HighLevelOperand) allows[regIndex];
+                operand = (HighLevelOperand) allocation.get(pseudo);
             }
             return operand;
         }
