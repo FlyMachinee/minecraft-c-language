@@ -151,6 +151,9 @@ dependencies {
     // For ANTLR lexers/parsers and runtime
     antlr 'org.antlr:antlr4:4.13.2'
     implementation 'org.antlr:antlr4-runtime:4.13.2'
+
+    implementation 'org.jgrapht:jgrapht-core:1.5.3'
+    implementation 'org.jgrapht:jgrapht-io:1.5.3'
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.
