@@ -7,6 +7,7 @@ import org.jgrapht.Graph;
 import org.jgrapht.graph.AsSubgraph;
 import org.jgrapht.graph.DefaultEdge;
 import org.jgrapht.nio.Attribute;
+import org.jgrapht.nio.AttributeType;
 import org.jgrapht.nio.DefaultAttribute;
 import org.jgrapht.nio.IntegerIdProvider;
 import org.jgrapht.nio.dot.DOTExporter;
@@ -53,10 +54,66 @@ public final class InterferenceGraphDumper {
         Map<HighLevelOperand, String> positions = registerPositions(visibleNodes, showSpillCost, hidePhysicalOnly);
 
         var exporter = new DOTExporter<HighLevelOperand, DefaultEdge>(new IntegerIdProvider<>());
-        exporter.setGraphIdProvider(() -> "\"" + escapeLabel(graphName).replace("\"", "\\\"") + "\"");
+        exporter.setGraphIdProvider(() -> quoteDot(graphName));
         exporter.setGraphAttributeProvider(() -> graphAttributes(hidePhysicalOnly));
         exporter.setVertexAttributeProvider(id ->
-                                                nodeAttributes(graph.node(id), showSpillCost, positions.get(id)));
+                                                nodeAttributes(graph.node(id), showSpillCost, positions.get(id), null));
+        exporter.setEdgeAttributeProvider(edge ->
+                                              edgeAttributes(visible.getEdgeSource(edge), visible.getEdgeTarget(edge)));
+
+        var writer = new StringWriter();
+        exporter.exportGraph(visible, writer);
+        return writer.toString();
+    }
+
+    public static String toCompactDot(InterferenceGraph graph, String graphName, boolean showSpillCost) {
+        Set<HighLevelOperand> pseudos = graph.nodes().stream()
+                                             .filter(Pseudo.class::isInstance)
+                                             .collect(Collectors.toCollection(LinkedHashSet::new));
+        Graph<HighLevelOperand, DefaultEdge> visible = new AsSubgraph<>(graph.graph(), pseudos);
+
+        Map<Set<HighLevelOperand>, List<String>> groups = new LinkedHashMap<>();
+        List<HighLevelOperand> registers = graph.nodes().stream()
+                                                .filter(LA64Register.class::isInstance)
+                                                .sorted(Comparator.comparingInt(id -> ((LA64Register) id).getNumber()))
+                                                .toList();
+        for (HighLevelOperand id : registers) {
+            Set<HighLevelOperand> neighbors = graph.neighbors(id).stream()
+                                                   .filter(Pseudo.class::isInstance)
+                                                   .collect(Collectors.toSet());
+            if (!neighbors.isEmpty()) {
+                groups.computeIfAbsent(neighbors, ignored -> new ArrayList<>())
+                      .add("$" + ((LA64Register) id).getPrimaryName());
+            }
+        }
+
+        Map<HighLevelOperand, List<String>> markers = new HashMap<>();
+        List<String> legend = new ArrayList<>();
+        for (var entry : groups.entrySet()) {
+            String group = "R" + (legend.size() + 1);
+            legend.add(group + " = " + String.join(", ", entry.getValue()));
+            for (HighLevelOperand pseudo : entry.getKey()) {
+                markers.computeIfAbsent(pseudo, ignored -> new ArrayList<>()).add(group);
+            }
+        }
+
+        var exporter = new DOTExporter<HighLevelOperand, DefaultEdge>(new IntegerIdProvider<>());
+        exporter.setGraphIdProvider(() -> quoteDot(graphName));
+        exporter.setGraphAttributeProvider(() -> {
+            Map<String, Attribute> attrs = graphAttributes(false);
+            attrs.put("layout", DefaultAttribute.createAttribute("neato"));
+            attrs.put("overlap", DefaultAttribute.createAttribute("false"));
+            attrs.put("pack", DefaultAttribute.createAttribute(12));
+            if (!legend.isEmpty()) {
+                attrs.put("labelloc", DefaultAttribute.createAttribute("t"));
+                attrs.put("fontname", DefaultAttribute.createAttribute(quoteDot("Fira Code")));
+                attrs.put("label", DefaultAttribute.createAttribute(quoteDot(String.join("\n", legend))));
+            }
+            return attrs;
+        });
+        exporter.setVertexAttributeProvider(id ->
+                                                nodeAttributes(graph.node(id), showSpillCost, null,
+                                                               markers.getOrDefault(id, List.of())));
         exporter.setEdgeAttributeProvider(edge ->
                                               edgeAttributes(visible.getEdgeSource(edge), visible.getEdgeTarget(edge)));
 
@@ -116,16 +173,11 @@ public final class InterferenceGraphDumper {
     }
 
     private static Map<String, Attribute> nodeAttributes(InterferenceGraph.Node node, boolean showSpillCost,
-        String position) {
+        String position, List<String> registerGroups) {
         Map<String, Attribute> attrs = new LinkedHashMap<>();
         String name = node.id instanceof LA64Register reg ? "$" + reg.getPrimaryName()
             : "%" + ((Pseudo) node.id).name();
-        attrs.put("label", DefaultAttribute.createAttribute(escapeLabel(name)));
-        attrs.put("shape", DefaultAttribute.createAttribute("circle"));
-        attrs.put("width", DefaultAttribute.createAttribute(0.55));
-        attrs.put("height", DefaultAttribute.createAttribute(0.55));
         attrs.put("fontname", DefaultAttribute.createAttribute("Fira Code"));
-        attrs.put("fontsize", DefaultAttribute.createAttribute(13));
         attrs.put("fontcolor", DefaultAttribute.createAttribute(OUTLINE_COLOR));
         attrs.put("color", DefaultAttribute.createAttribute(OUTLINE_COLOR));
         attrs.put("penwidth", DefaultAttribute.createAttribute(OUTLINE_WIDTH));
@@ -140,10 +192,40 @@ public final class InterferenceGraphDumper {
         } else if (node.spilled) {
             attrs.put("style", DefaultAttribute.createAttribute("dashed"));
         }
-        if (showSpillCost) {
-            attrs.put("xlabel", DefaultAttribute.createAttribute("spill=" + node.spillCost));
+        if (showSpillCost || registerGroups != null) {
+            String label = escapeLabel(name)
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;");
+            if (registerGroups != null && !registerGroups.isEmpty()) {
+                label += " <FONT POINT-SIZE=\"8\">[" + String.join(", ", registerGroups) + "]</FONT>";
+            }
+            if (showSpillCost) {
+                double spillCost = node.spillCost;
+                String cost = spillCost == Double.POSITIVE_INFINITY
+                    ? "&#8734;" : Double.toString(spillCost);
+                label += "<BR/><FONT POINT-SIZE=\"8\">" + cost + "</FONT>";
+            }
+
+            attrs.put("label", new DefaultAttribute<>(label, AttributeType.HTML));
+            attrs.put("shape", DefaultAttribute.createAttribute("box"));
+            attrs.put("width", DefaultAttribute.createAttribute(0.42));
+            attrs.put("height", DefaultAttribute.createAttribute(0.32));
+            attrs.put("margin", DefaultAttribute.createAttribute("0.06,0.03"));
+            attrs.put("fontsize", DefaultAttribute.createAttribute(11));
+        } else {
+            attrs.put("label", DefaultAttribute.createAttribute(escapeLabel(name)));
+            attrs.put("shape", DefaultAttribute.createAttribute("circle"));
+            attrs.put("width", DefaultAttribute.createAttribute(0.55));
+            attrs.put("height", DefaultAttribute.createAttribute(0.55));
+            attrs.put("fontsize", DefaultAttribute.createAttribute(13));
         }
+
         return attrs;
+    }
+
+    private static String quoteDot(String value) {
+        return "\"" + escapeLabel(value).replace("\"", "\\\"") + "\"";
     }
 
     private static String escapeLabel(String value) {

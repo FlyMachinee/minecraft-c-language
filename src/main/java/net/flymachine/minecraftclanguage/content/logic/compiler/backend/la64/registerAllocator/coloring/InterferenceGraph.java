@@ -35,9 +35,9 @@ public final class InterferenceGraph {
     public static InterferenceGraph baseGraph(RegisterAllowance allowance) {
         LA64Register.RegType regType = allowance.isGpr ? LA64Register.RegType.GPR : LA64Register.RegType.FPR;
         InterferenceGraph graph = new InterferenceGraph(regType);
-        allowance.argumentReg.forEach(reg -> graph.addNode((HighLevelOperand) reg));
-        allowance.temporaryReg.forEach(reg -> graph.addNode((HighLevelOperand) reg));
-        allowance.staticReg.forEach(reg -> graph.addNode((HighLevelOperand) reg));
+        allowance.argumentReg.forEach(reg -> graph.addNode((HighLevelOperand) reg, Double.POSITIVE_INFINITY));
+        allowance.temporaryReg.forEach(reg -> graph.addNode((HighLevelOperand) reg, Double.POSITIVE_INFINITY));
+        allowance.staticReg.forEach(reg -> graph.addNode((HighLevelOperand) reg, Double.POSITIVE_INFINITY));
 
         new CompleteGraphGenerator<HighLevelOperand, DefaultEdge>().generateGraph(graph.graph);
         return graph;
@@ -48,11 +48,15 @@ public final class InterferenceGraph {
     }
 
     public void addNode(HighLevelOperand id) {
+        addNode(id, 0.0);
+    }
+
+    public void addNode(HighLevelOperand id, double spillCost) {
         if (!(id instanceof Pseudo) && !(id instanceof LA64Register reg && reg.getType() == regType)) {
             throw new IllegalArgumentException("Invalid interference graph node: " + id);
         }
         if (graph.addVertex(id)) {
-            nodesById.put(id, new Node(id));
+            nodesById.put(id, new Node(id, spillCost));
         }
     }
 
@@ -74,6 +78,10 @@ public final class InterferenceGraph {
         return node;
     }
 
+    public boolean hasNode(HighLevelOperand id) {
+        return nodesById.containsKey(id);
+    }
+
     public Set<HighLevelOperand> neighbors(HighLevelOperand id) {
         return Collections.unmodifiableSet(Graphs.neighborSetOf(graph, id));
     }
@@ -90,6 +98,11 @@ public final class InterferenceGraph {
 
         private Node(HighLevelOperand id) {
             this.id = id;
+        }
+
+        private Node(HighLevelOperand id, double spillCost) {
+            this.id = id;
+            this.spillCost = spillCost;
         }
 
         public Set<HighLevelOperand> neighbors() { return InterferenceGraph.this.neighbors(id); }

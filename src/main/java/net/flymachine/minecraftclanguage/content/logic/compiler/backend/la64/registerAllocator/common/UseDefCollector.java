@@ -1,5 +1,11 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.common;
 
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.CallingConvention;
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.Placement;
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.Signature;
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.Slot;
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.FloatingPointRegister;
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.GeneralPurposeRegister;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.HighLevelOperand;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.Pseudo;
@@ -24,13 +30,55 @@ public final class UseDefCollector implements HighLevelVisitor<Void> {
     private void use(HighLevelOperand operand) {
         if (operand instanceof Pseudo pseudo) {
             useSet.set(interner.intern(pseudo));
+        } else if (operand instanceof GeneralPurposeRegister gpr) {
+            useSet.set(interner.intern(gpr));
+        } else if (operand instanceof FloatingPointRegister fpr) {
+            useSet.set(interner.intern(fpr));
         }
     }
 
     private void def(HighLevelOperand operand) {
         if (operand instanceof Pseudo pseudo) {
             defSet.set(interner.intern(pseudo));
+        } else if (operand instanceof GeneralPurposeRegister gpr) {
+            defSet.set(interner.intern(gpr));
+        } else if (operand instanceof FloatingPointRegister fpr) {
+            defSet.set(interner.intern(fpr));
         }
+    }
+
+    private void usePlacement(Placement placement) {
+        if (placement instanceof Placement.InSlots inSlots) {
+            for (Slot slot : inSlots.slots()) {
+                useSlot(slot);
+            }
+        } else if (placement instanceof Placement.ByReference byRef) {
+            useSlot(byRef.pointerSlot());
+        }
+    }
+
+    private void useSlot(Slot slot) {
+        if (slot instanceof Slot.GAR gar) {
+            useSet.set(interner.intern(CallingConvention.GAR_REGS[gar.index()]));
+        } else if (slot instanceof Slot.FAR far) {
+            useSet.set(interner.intern(CallingConvention.FAR_REGS[far.index()]));
+        }
+    }
+
+    private void useArguments(Signature signature) {
+        if (signature.ret() instanceof Placement.ByReference byRef) {
+            usePlacement(byRef);
+        }
+        for (Placement param : signature.params()) {
+            usePlacement(param);
+        }
+    }
+
+    private void defCallerSavedRegisters() {
+        RegisterAllowance.TEMPORARY_GPR.forEach(this::def);
+        RegisterAllowance.TEMPORARY_FPR.forEach(this::def);
+        RegisterAllowance.ARGUMENT_GPR.forEach(this::def);
+        RegisterAllowance.ARGUMENT_FPR.forEach(this::def);
     }
 
     @Override
@@ -91,6 +139,8 @@ public final class UseDefCollector implements HighLevelVisitor<Void> {
 
     @Override
     public Void visit(Call inst) {
+        useArguments(inst.signature);
+        defCallerSavedRegisters();
         return null;
     }
 
@@ -218,6 +268,8 @@ public final class UseDefCollector implements HighLevelVisitor<Void> {
     @Override
     public Void visit(CallIndirect inst) {
         use(inst.funcPtr);
+        useArguments(inst.signature);
+        defCallerSavedRegisters();
         return null;
     }
 

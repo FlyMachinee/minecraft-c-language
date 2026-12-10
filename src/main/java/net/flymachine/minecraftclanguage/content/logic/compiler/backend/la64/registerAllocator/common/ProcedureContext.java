@@ -13,19 +13,23 @@ public final class ProcedureContext {
     private final HighLevelFunction func;
     private final ControlFlowGraph<HighLevelInstruction> cfg;
     private final BackendSymbolTable symbolTable;
-    private final OperandInterner interner = new OperandInterner();
-    private final UseDefCollector collector = new UseDefCollector(interner);
+    private final OperandInterner interner;
+    private final UseDefCollector collector;
     private BitSet addrTakenPseudos = null;
 
     public ProcedureContext(HighLevelFunction function, BackendSymbolTable symbolTable) {
         this.func = function;
         this.symbolTable = symbolTable;
+        this.interner = new OperandInterner();
+        this.collector = new UseDefCollector(interner);
         this.cfg = HighLevelControlFlowGraphHelper.build(function);
     }
 
     public HighLevelFunction func() { return func; }
 
     public ControlFlowGraph<HighLevelInstruction> cfg() { return cfg; }
+
+    public BackendSymbolTable symbolTable() { return symbolTable; }
 
     public OperandInterner interner() { return interner; }
 
