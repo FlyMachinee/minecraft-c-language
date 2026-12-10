@@ -144,10 +144,13 @@ public final class SimpleLinearAllocator {
         OperandInterner interner = ctx.interner();
 
         for (int id = 0; id < interner.size(); id++) {
+            if (!interner.isPseudo(id)) {
+                continue;
+            }
             String name = interner.pseudoAt(id).name();
-            BackendSymbolTable.ObjectEntry entry = (BackendSymbolTable.ObjectEntry) symbolTable.get(name);
-            boolean typeAllowed = entry.asmType() == AsmType.DOUBLE ^ allocateGpr;
-            if (typeAllowed && !entry.isStatic()) {
+            if (symbolTable.get(name) instanceof BackendSymbolTable.ObjectEntry entry
+                && entry.asmType() instanceof AsmType.PrimitiveType
+                && allocateGpr == !AsmType.DOUBLE.equals(entry.asmType()) && !entry.isStatic()) {
                 candidates.set(id);
             }
         }
