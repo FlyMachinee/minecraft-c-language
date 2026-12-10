@@ -18,7 +18,7 @@ public record CompilerOptions(OptimizationOptions optimization, DumpOptions dump
         public static final OptimizationOptions DEFAULT = new OptimizationOptions(OptimizationLevel.O1);
     }
 
-    public enum OptimizationLevel {O0, O1}
+    public enum OptimizationLevel {O0, O1, O2}
 
     public final static class DumpOptions {
         public static final DumpOptions DEFAULT = new DumpOptions(EnumSet.noneOf(DumpKind.class));
@@ -73,6 +73,9 @@ public record CompilerOptions(OptimizationOptions optimization, DumpOptions dump
         HL_ASM_RAW,
         HL_ASM_RAW_SYMTAB,
         HL_ASM_REG_ALLOC,
+        HL_ASM_INTERFERENCE,
+        HL_ASM_INTERFERENCE_SPILL_COST,
+        HL_ASM_INTERFERENCE_HIDE_PHYSICAL_ONLY,
         HL_ASM_PSEUDO,
         ASM
     }
