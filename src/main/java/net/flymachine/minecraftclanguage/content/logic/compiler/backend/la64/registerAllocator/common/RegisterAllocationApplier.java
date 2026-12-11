@@ -6,9 +6,12 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.hig
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.HighLevelOperand;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.Pseudo;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 public final class RegisterAllocationApplier {
     private RegisterAllocationApplier() { }
@@ -18,38 +21,46 @@ public final class RegisterAllocationApplier {
 
         Map<Pseudo, LA64Register> allocation = new HashMap<>(intAlloc);
         allocation.putAll(floatAlloc);
-        PseudoReplacer.replace(function, allocation);
+        var replacer = new PseudoReplacer(operand -> {
+            LA64Register register = operand instanceof Pseudo pseudo ? allocation.get(pseudo) : null;
+            return register != null ? (HighLevelOperand) register : operand;
+        });
+        function.insts.forEach(inst -> inst.accept(replacer));
 
-        allocation.values().stream()
-                  .filter(LA64Register::isStatic)
-                  .distinct()
-                  .sorted(Comparator.comparing(LA64Register::getType).thenComparingInt(LA64Register::getNumber))
-                  .filter(reg -> !function.savedRegisters.contains(reg))
-                  .forEach(function.savedRegisters::add);
+        recordSavedRegisters(function, allocation.values().stream());
     }
 
-    private record PseudoReplacer(Map<Pseudo, LA64Register> allocation)
-        implements HighLevelVisitor<Void> {
+    public static void rewriteCoalesced(HighLevelFunction function, Map<Pseudo, HighLevelOperand> replacement) {
+        var replacer = new PseudoReplacer(
+            operand -> operand instanceof Pseudo pseudo ? replacement.getOrDefault(pseudo, pseudo) : operand);
 
-        public static void replace(HighLevelFunction func, Map<Pseudo, LA64Register> allocation) {
-            PseudoReplacer replacer = new PseudoReplacer(allocation);
-            replacer.replaceInner(func);
-        }
-
-        private void replaceInner(HighLevelFunction func) {
-            for (HighLevelInstruction inst : func.insts) {
-                inst.accept(this);
+        var rewritten = new ArrayList<HighLevelInstruction>(function.insts.size());
+        for (HighLevelInstruction inst : function.insts) {
+            inst.accept(replacer);
+            if (inst instanceof Move move && move.src.equals(move.dst)) {
+                continue;
             }
+            rewritten.add(inst);
         }
+        function.insts = rewritten;
 
+        // p.s. 这段代码好丑，以后再说吧
+        recordSavedRegisters(function, replacement.values().stream()
+                                                  .filter(LA64Register.class::isInstance)
+                                                  .map(LA64Register.class::cast));
+    }
+
+    private static void recordSavedRegisters(HighLevelFunction function, Stream<LA64Register> registers) {
+        registers.filter(LA64Register::isStatic)
+                 .distinct()
+                 .sorted(Comparator.comparing(LA64Register::getType).thenComparingInt(LA64Register::getNumber))
+                 .filter(reg -> !function.savedRegisters.contains(reg))
+                 .forEach(function.savedRegisters::add);
+    }
+
+    private record PseudoReplacer(UnaryOperator<HighLevelOperand> replace) implements HighLevelVisitor<Void> {
         private HighLevelOperand replaceOperand(HighLevelOperand operand) {
-            if (operand instanceof Pseudo pseudo) {
-                LA64Register assigned = allocation.get(pseudo);
-                if (assigned != null) {
-                    return (HighLevelOperand) assigned;
-                }
-            }
-            return operand;
+            return replace.apply(operand);
         }
 
         @Override

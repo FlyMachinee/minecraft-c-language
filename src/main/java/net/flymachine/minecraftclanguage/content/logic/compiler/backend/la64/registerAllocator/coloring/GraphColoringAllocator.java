@@ -2,7 +2,6 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.re
 
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.LA64Register;
 import net.flymachine.minecraftclanguage.content.logic.compiler.CompilerOptions;
-import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction.HighLevelInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.HighLevelOperand;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.Pseudo;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.common.ProcedureContext;
@@ -16,10 +15,18 @@ public final class GraphColoringAllocator {
     private GraphColoringAllocator() { }
 
     public static void allocate(ProcedureContext ctx, CompilerOptions options) {
-        DataFlowResult liveness = LivenessAnalysis.analyze(ctx);
+        InterferenceGraph gprGraph;
+        InterferenceGraph fprGraph;
 
-        InterferenceGraph gprGraph = InterferenceGraphBuilder.buildIntegerGraph(ctx, liveness);
-        InterferenceGraph fprGraph = InterferenceGraphBuilder.buildFloatingPointGraph(ctx, liveness);
+        while (true) {
+            DataFlowResult liveness = LivenessAnalysis.analyze(ctx);
+            gprGraph = InterferenceGraphBuilder.buildIntegerGraph(ctx, liveness);
+            fprGraph = InterferenceGraphBuilder.buildFloatingPointGraph(ctx, liveness);
+            if (!RegisterCoalescer.coalesce(ctx, gprGraph, fprGraph)) {
+                break;
+            }
+            ctx.updateCfg();
+        }
 
         boolean dump = options.dumping().contains(CompilerOptions.DumpKind.HL_ASM_INTERFERENCE);
         boolean compact = options.dumping().contains(CompilerOptions.DumpKind.HL_ASM_INTERFERENCE_COMPACT);
@@ -33,8 +40,8 @@ public final class GraphColoringAllocator {
             dumpGraph(fprGraph, ctx.func().name + "_fpr", compact, spillCost, hidePhysicalOnly);
         }
 
-        Map<Pseudo, LA64Register> gprAllocation = color(gprGraph, ctx.func().insts);
-        Map<Pseudo, LA64Register> fprAllocation = color(fprGraph, ctx.func().insts);
+        Map<Pseudo, LA64Register> gprAllocation = color(gprGraph);
+        Map<Pseudo, LA64Register> fprAllocation = color(fprGraph);
 
         if (dump && colored) {
             dumpGraph(gprGraph, ctx.func().name + "_gpr_colored", compact, spillCost, hidePhysicalOnly);
@@ -57,7 +64,7 @@ public final class GraphColoringAllocator {
         System.out.println();
     }
 
-    private static Map<Pseudo, LA64Register> color(InterferenceGraph graph, List<HighLevelInstruction> instructions) {
+    private static Map<Pseudo, LA64Register> color(InterferenceGraph graph) {
         List<LA64Register> registers = graph.nodes().stream()
                                             .filter(LA64Register.class::isInstance)
                                             .map(LA64Register.class::cast)

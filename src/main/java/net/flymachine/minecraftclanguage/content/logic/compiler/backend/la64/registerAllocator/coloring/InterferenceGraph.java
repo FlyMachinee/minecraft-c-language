@@ -86,6 +86,18 @@ public final class InterferenceGraph {
         return Collections.unmodifiableSet(Graphs.neighborSetOf(graph, id));
     }
 
+    boolean interferes(HighLevelOperand left, HighLevelOperand right) {
+        return graph.containsEdge(left, right);
+    }
+
+    void merge(Pseudo remove, HighLevelOperand keep) {
+        for (HighLevelOperand neighbor : neighbors(remove)) {
+            addEdge(keep, neighbor);
+        }
+        graph.removeVertex(remove);
+        nodesById.remove(remove);
+    }
+
     public int degree(HighLevelOperand id) {
         return graph.degreeOf(id);
     }

@@ -11,7 +11,7 @@ import java.util.BitSet;
 
 public final class ProcedureContext {
     private final HighLevelFunction func;
-    private final ControlFlowGraph<HighLevelInstruction> cfg;
+    private ControlFlowGraph<HighLevelInstruction> cfg;
     private final BackendSymbolTable symbolTable;
     private final OperandInterner interner;
     private final UseDefCollector collector;
@@ -28,6 +28,10 @@ public final class ProcedureContext {
     public HighLevelFunction func() { return func; }
 
     public ControlFlowGraph<HighLevelInstruction> cfg() { return cfg; }
+
+    public void updateCfg() {
+        this.cfg = HighLevelControlFlowGraphHelper.build(func);
+    }
 
     public BackendSymbolTable symbolTable() { return symbolTable; }
 
