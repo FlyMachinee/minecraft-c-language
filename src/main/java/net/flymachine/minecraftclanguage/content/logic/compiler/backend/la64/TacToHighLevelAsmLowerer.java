@@ -590,10 +590,24 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
                 AsmType.PrimitiveType asmType = (AsmType.PrimitiveType) argType.toAsmType();
                 HighLevelOperand slotOp = lowerSlot(slot, true);
                 switch (asmType.p()) {
-                    case BYTE, HALF, WORD -> // 进行符号拓展
-                        target.add(new SignExtend(asmType, AsmType.DWORD, argOp, slotOp));
-                    case UBYTE, UHALF, UWORD -> // 进行零拓展
-                        target.add(new ZeroExtend(asmType, AsmType.DWORD, argOp, slotOp));
+                    case BYTE, HALF, WORD -> {
+                        // 进行符号拓展
+                        if (argOp instanceof Immediate) {
+                            // 常量，直接拷贝即可
+                            target.add(new Move(AsmType.DWORD, argOp, slotOp));
+                        } else {
+                            target.add(new SignExtend(asmType, AsmType.DWORD, argOp, slotOp));
+                        }
+                    }
+                    case UBYTE, UHALF, UWORD -> {
+                        // 进行零拓展
+                        if (argOp instanceof Immediate) {
+                            // 常量，直接拷贝即可
+                            target.add(new Move(AsmType.DWORD, argOp, slotOp));
+                        } else {
+                            target.add(new ZeroExtend(asmType, AsmType.DWORD, argOp, slotOp));
+                        }
+                    }
                     case DWORD, DOUBLE -> target.add(new Move(asmType, argOp, slotOp));
                 }
             } else if (argType.isRecord()) {
