@@ -20,15 +20,10 @@ public final class InterferenceGraphDumper {
     private static final String OUTLINE_COLOR = "#000000";
     private static final double OUTLINE_WIDTH = 1.2;
     private static final String[] FILL_COLORS = {
-        "#D9AFAFCC", "#D9BFAFCC", "#D9CFAFCC", "#D9D9AFCC",
-        "#CFD9AFCC", "#BFD9AFCC", "#AFD9AFCC", "#AFD9BFCC",
-        "#AFD9CFCC", "#AFD9D9CC", "#AFCFD9CC", "#AFBFD9CC",
-        "#AFAFD9CC", "#BFAFD9CC", "#CFAFD9CC", "#D9AFD9CC",
-        "#D9AFCFCC", "#D9AFBFCC", "#E3C8C8CC", "#E3D0C8CC",
-        "#E3DCC8CC", "#DCE3C8CC", "#D0E3C8CC", "#C8E3C8CC",
-        "#C8E3D0CC", "#C8E3DCCC", "#C8DCE3CC", "#C8D0E3CC",
-        "#C8C8E3CC", "#D0C8E3CC", "#DCC8E3CC", "#E3C8DCCC"
+        "#F6C67A", "#A4D8F0", "#E8A7D1", "#A9D899",
+        "#BDACEA", "#F3A598", "#8DDCD3", "#E2DB80"
     };
+    private static final int[] SECOND_COLOR_OFFSETS = {3, 5, 2, 4};
 
     private InterferenceGraphDumper() { }
 
@@ -102,11 +97,14 @@ public final class InterferenceGraphDumper {
         exporter.setGraphAttributeProvider(() -> {
             Map<String, Attribute> attrs = graphAttributes(false);
             attrs.put("layout", DefaultAttribute.createAttribute("neato"));
-            attrs.put("overlap", DefaultAttribute.createAttribute("false"));
-            attrs.put("pack", DefaultAttribute.createAttribute(12));
+            attrs.put("overlap", DefaultAttribute.createAttribute("vpsc"));
+            attrs.put("pack", DefaultAttribute.createAttribute(40));
+            attrs.put("start", DefaultAttribute.createAttribute(11));
+            attrs.put("sep", DefaultAttribute.createAttribute(quoteDot("+36")));
             if (!legend.isEmpty()) {
                 attrs.put("labelloc", DefaultAttribute.createAttribute("t"));
                 attrs.put("fontname", DefaultAttribute.createAttribute(quoteDot("Fira Code")));
+                attrs.put("fontsize", DefaultAttribute.createAttribute(10));
                 attrs.put("label", DefaultAttribute.createAttribute(quoteDot(String.join("\n", legend))));
             }
             return attrs;
@@ -114,8 +112,12 @@ public final class InterferenceGraphDumper {
         exporter.setVertexAttributeProvider(id ->
                                                 nodeAttributes(graph.node(id), showSpillCost, null,
                                                                markers.getOrDefault(id, List.of())));
-        exporter.setEdgeAttributeProvider(edge ->
-                                              edgeAttributes(visible.getEdgeSource(edge), visible.getEdgeTarget(edge)));
+        exporter.setEdgeAttributeProvider(edge -> {
+            Map<String, Attribute> attrs =
+                edgeAttributes(visible.getEdgeSource(edge), visible.getEdgeTarget(edge));
+            attrs.put("len", DefaultAttribute.createAttribute(2.1));
+            return attrs;
+        });
 
         var writer = new StringWriter();
         exporter.exportGraph(visible, writer);
@@ -186,19 +188,28 @@ public final class InterferenceGraphDumper {
             attrs.put("pos", DefaultAttribute.createAttribute(position));
         }
         if (node.color > 0) {
-            String fill = FILL_COLORS[(node.color - 1) % FILL_COLORS.length];
-            attrs.put("fillcolor", DefaultAttribute.createAttribute(fill));
+            int index = node.color - 1;
+            int first = index % FILL_COLORS.length;
+            int offset = SECOND_COLOR_OFFSETS[index / FILL_COLORS.length % SECOND_COLOR_OFFSETS.length];
+            int second = (first + offset) % FILL_COLORS.length;
+            attrs.put("fillcolor",
+                      DefaultAttribute.createAttribute(FILL_COLORS[first] + ";0.5:" + FILL_COLORS[second]));
+            // Graphviz specifies the gradient direction, perpendicular to the dividing line.
+            attrs.put("gradientangle", DefaultAttribute.createAttribute(135));
             attrs.put("style", DefaultAttribute.createAttribute(node.spilled ? "dashed,filled" : "filled"));
         } else if (node.spilled) {
             attrs.put("style", DefaultAttribute.createAttribute("dashed"));
         }
-        if (showSpillCost || registerGroups != null) {
+
+        boolean compact = registerGroups != null;
+        boolean hasGroups = compact && !registerGroups.isEmpty();
+        if (showSpillCost || hasGroups) {
             String label = escapeLabel(name)
                 .replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;");
-            if (registerGroups != null && !registerGroups.isEmpty()) {
-                label += " <FONT POINT-SIZE=\"8\">[" + String.join(", ", registerGroups) + "]</FONT>";
+            if (hasGroups) {
+                label += "<BR/><FONT POINT-SIZE=\"7\">[" + String.join(", ", registerGroups) + "]</FONT>";
             }
             if (showSpillCost) {
                 double spillCost = node.spillCost;
@@ -206,20 +217,21 @@ public final class InterferenceGraphDumper {
                     ? "&#8734;" : Double.toString(spillCost);
                 label += "<BR/><FONT POINT-SIZE=\"8\">" + cost + "</FONT>";
             }
-
             attrs.put("label", new DefaultAttribute<>(label, AttributeType.HTML));
-            attrs.put("shape", DefaultAttribute.createAttribute("box"));
-            attrs.put("width", DefaultAttribute.createAttribute(0.42));
-            attrs.put("height", DefaultAttribute.createAttribute(0.32));
-            attrs.put("margin", DefaultAttribute.createAttribute("0.06,0.03"));
-            attrs.put("fontsize", DefaultAttribute.createAttribute(11));
         } else {
             attrs.put("label", DefaultAttribute.createAttribute(escapeLabel(name)));
-            attrs.put("shape", DefaultAttribute.createAttribute("circle"));
-            attrs.put("width", DefaultAttribute.createAttribute(0.55));
-            attrs.put("height", DefaultAttribute.createAttribute(0.55));
-            attrs.put("fontsize", DefaultAttribute.createAttribute(13));
         }
+
+        double circleSize = compact ? 0.76 : 0.55;
+        attrs.put("shape", DefaultAttribute.createAttribute(showSpillCost ? "square" : "circle"));
+        double boxWidth = compact ? 0.64 : 0.42;
+        attrs.put("width", DefaultAttribute.createAttribute(showSpillCost ? boxWidth : circleSize));
+        attrs.put("height", DefaultAttribute.createAttribute(showSpillCost ? 0.32 : circleSize));
+        if (compact || showSpillCost) {
+            attrs.put("margin", DefaultAttribute.createAttribute("0.06,0.03"));
+        }
+        int fontSize = compact || showSpillCost ? 11 : 13;
+        attrs.put("fontsize", DefaultAttribute.createAttribute(fontSize));
 
         return attrs;
     }
