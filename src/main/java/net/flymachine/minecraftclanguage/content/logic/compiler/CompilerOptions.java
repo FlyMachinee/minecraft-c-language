@@ -77,6 +77,7 @@ public record CompilerOptions(OptimizationOptions optimization, DumpOptions dump
         HL_ASM_INTERFERENCE_COMPACT,
         HL_ASM_INTERFERENCE_SPILL_COST,
         HL_ASM_INTERFERENCE_HIDE_PHYSICAL_ONLY,
+        HL_ASM_INTERFERENCE_COLORED,
         HL_ASM_PSEUDO,
         ASM
     }

@@ -5,6 +5,7 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.CompilerOptions;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.HighLevelFunction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.HighLevelProgram;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.HighLevelTopLevel;
+import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.coloring.GraphColoringAllocator;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.common.ProcedureContext;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.linear.SimpleLinearAllocator;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.ControlFlowGraphDumper;
@@ -35,20 +36,22 @@ public final class LA64Backend {
         }
 
         if (options.optimization().level() != CompilerOptions.OptimizationLevel.O0) {
-            SimpleLinearAllocator allocator = new SimpleLinearAllocator(backendSymbolTable);
-
             for (HighLevelTopLevel topLevel : highLevelProgram.topLevels) {
                 if (topLevel instanceof HighLevelFunction func) {
                     ProcedureContext ctx = new ProcedureContext(func, backendSymbolTable);
 
                     if (options.dumping().contains(CompilerOptions.DumpKind.HL_ASM_RAW)) {
                         System.out.println("=== Dumping HLAsm Control Flow Graph for " + func.name + " ===");
-                        System.out.print(
-                            ControlFlowGraphDumper.toDotDetailed(ctx.cfg(), "cfg_" + func.name + "_hlasm"));
+                        System.out.print(ControlFlowGraphDumper.toDotDetailed(
+                            ctx.cfg(), "cfg_" + func.name + "_hlasm"));
                         System.out.println("=== Dumping Complete ===");
                         System.out.println();
                     }
-                    allocator.allocate(ctx);
+
+                    switch (options.optimization().level()) {
+                        case O1 -> SimpleLinearAllocator.allocate(ctx);
+                        case O2 -> GraphColoringAllocator.allocate(ctx, options);
+                    }
                 }
             }
 

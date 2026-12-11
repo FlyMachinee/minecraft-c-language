@@ -6,7 +6,9 @@ import net.flymachine.minecraftclanguage.content.logic.architecture.la64.registe
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.LA64RegisterResolver;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.BackendSymbolTable;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.AsmType;
-import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction.*;
+import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction.Call;
+import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction.CallIndirect;
+import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction.HighLevelInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.Pseudo;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.common.OperandInterner;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.registerAllocator.common.ProcedureContext;
@@ -20,13 +22,9 @@ import java.util.*;
 
 public final class SimpleLinearAllocator {
 
-    private final BackendSymbolTable symbolTable;
+    private SimpleLinearAllocator() { }
 
-    public SimpleLinearAllocator(BackendSymbolTable symbolTable) {
-        this.symbolTable = symbolTable;
-    }
-
-    public void allocate(ProcedureContext ctx) {
+    public static void allocate(ProcedureContext ctx) {
         DataFlowResult liveness = LivenessAnalysis.analyze(ctx);
         BitSet callWrites = collectCallWrites(ctx);
 
@@ -37,7 +35,7 @@ public final class SimpleLinearAllocator {
     }
 
     @SuppressWarnings({"UnstableApiUsage"})
-    private Map<Pseudo, LA64Register> allocate(ProcedureContext ctx, DataFlowResult liveness,
+    private static Map<Pseudo, LA64Register> allocate(ProcedureContext ctx, DataFlowResult liveness,
         RegisterAllowance regAllow, BitSet callWrites) {
 
         final boolean isGpr = regAllow.isGpr;
@@ -128,7 +126,7 @@ public final class SimpleLinearAllocator {
         return result;
     }
 
-    private BitSet collectCandidates(ProcedureContext ctx, boolean allocateGpr) {
+    private static BitSet collectCandidates(ProcedureContext ctx, boolean allocateGpr) {
         BitSet candidates = new BitSet();
         OperandInterner interner = ctx.interner();
 
@@ -137,7 +135,7 @@ public final class SimpleLinearAllocator {
                 continue;
             }
             String name = interner.pseudoAt(id).name();
-            if (symbolTable.get(name) instanceof BackendSymbolTable.ObjectEntry entry
+            if (ctx.symbolTable().get(name) instanceof BackendSymbolTable.ObjectEntry entry
                 && entry.asmType() instanceof AsmType.PrimitiveType
                 && allocateGpr == !AsmType.DOUBLE.equals(entry.asmType()) && !entry.isStatic()) {
                 candidates.set(id);

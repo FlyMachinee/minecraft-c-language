@@ -86,6 +86,10 @@ public final class InterferenceGraph {
         return Collections.unmodifiableSet(Graphs.neighborSetOf(graph, id));
     }
 
+    public int degree(HighLevelOperand id) {
+        return graph.degreeOf(id);
+    }
+
     Graph<HighLevelOperand, DefaultEdge> graph() {
         return graph;
     }
