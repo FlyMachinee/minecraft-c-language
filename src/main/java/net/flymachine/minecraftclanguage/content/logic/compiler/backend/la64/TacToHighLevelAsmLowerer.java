@@ -521,14 +521,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
         } else if (type instanceof PointerType) {
             isUnsigned = true;
         }
-        Comparison cmp = switch (inst.cond) {
-            case EQUAL -> inst.inverse ? Comparison.NOT_EQUAL : Comparison.EQUAL;
-            case NOT_EQUAL -> inst.inverse ? Comparison.EQUAL : Comparison.NOT_EQUAL;
-            case LESS -> inst.inverse ? Comparison.GREATER_EQUAL : Comparison.LESS;
-            case GREATER_EQUAL -> inst.inverse ? Comparison.LESS : Comparison.GREATER_EQUAL;
-            case GREATER -> inst.inverse ? Comparison.LESS_EQUAL : Comparison.GREATER;
-            case LESS_EQUAL -> inst.inverse ? Comparison.GREATER : Comparison.LESS_EQUAL;
-        };
+        Comparison cmp = inst.inverse ? inst.cond.negated() : inst.cond;
         target.add(new BranchIfComparison(cmp, isUnsigned, asmType, lhs, rhs, inst.target));
         return null;
     }

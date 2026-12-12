@@ -74,6 +74,7 @@ public final class LA64Backend {
             for (HighLevelTopLevel topLevel : highLevelProgram.topLevels) {
                 if (topLevel instanceof HighLevelFunction func) {
                     omitFpSave(func);
+                    BranchInvertPeephole.run(func);
                 }
             }
         }

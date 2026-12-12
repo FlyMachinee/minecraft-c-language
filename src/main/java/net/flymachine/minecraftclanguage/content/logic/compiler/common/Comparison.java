@@ -3,6 +3,17 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.common;
 public enum Comparison {
     EQUAL, NOT_EQUAL, LESS, LESS_EQUAL, GREATER, GREATER_EQUAL;
 
+    public Comparison negated() {
+        return switch (this) {
+            case EQUAL -> NOT_EQUAL;
+            case NOT_EQUAL -> EQUAL;
+            case LESS -> GREATER_EQUAL;
+            case LESS_EQUAL -> GREATER;
+            case GREATER -> LESS_EQUAL;
+            case GREATER_EQUAL -> LESS;
+        };
+    }
+
     public BinaryOperator toBinaryOperator() {
         return switch (this) {
             case EQUAL -> BinaryOperator.EQUAL;
