@@ -248,6 +248,45 @@ public final class LA64InstructionSet {
                 cpu.pcNext();
             }
         ));
+        add(new LA64InstructionInfo(
+            "alsl.w",
+            0b0000_0000_0000_010 << 17,
+            ((1 << 15) - 1) << 17,
+            LA64InstructionFormat.MISCELLANEOUS,
+            new LA64OperandType[]{LA64OperandType.GPR, LA64OperandType.GPR, LA64OperandType.GPR, LA64OperandType.SA2},
+            (info, ops) -> {
+                // rd, rj, rk, sa2
+                int rd = ops[0].value();
+                int rj = ops[1].value();
+                int rk = ops[2].value();
+                int sa2 = ops[3].value();
+                return info.opcode() | (sa2 << 15) | (rk << 10) | (rj << 5) | rd;
+            },
+            (machineCode) -> {
+                // rd, rj, rk, sa2
+                int rd = BitMath.getRd(machineCode);
+                int rj = BitMath.getRj(machineCode);
+                int rk = BitMath.getRk(machineCode);
+                int sa2 = BitMath.extractBits(machineCode, 15, 2);
+                return new LA64Operand[]{
+                    LA64Operand.gpr(rd), LA64Operand.gpr(rj), LA64Operand.gpr(rk), LA64Operand.sa2(sa2)
+                };
+            },
+            (emulator, operands) -> {
+                // alsl.w rd, rj, rk, sa2
+                /*
+                    tmp = (GR[rj][31:0] << (sa2+1)) + GR[rk][31:0]
+                    GR[rd] = SignExtend(tmp[31:0], GRLEN)
+                 */
+                LA64CpuState cpuState = emulator.getCpuState();
+                int rjValue = cpuState.getGrWord(operands[1].value());
+                int rkValue = cpuState.getGrWord(operands[2].value());
+                int sa2Value = operands[3].value();
+                int temp = (rjValue << (sa2Value + 1)) + rkValue;
+                cpuState.setGr(operands[0].value(), temp);
+                cpuState.pcNext();
+            }
+        ));
         add(LA64InstructionInfo.format3Gpr(
             "add.w",
             0b0000_0000_0001_0000_0,

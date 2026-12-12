@@ -38,6 +38,7 @@ public final class LA64Backend {
         if (options.optimization().level() != CompilerOptions.OptimizationLevel.O0) {
             for (HighLevelTopLevel topLevel : highLevelProgram.topLevels) {
                 if (topLevel instanceof HighLevelFunction func) {
+                    IntegerStrengthReduction.run(func);
                     ProcedureContext ctx = new ProcedureContext(func, backendSymbolTable);
 
                     if (options.dumping().contains(CompilerOptions.DumpKind.HL_ASM_RAW)) {

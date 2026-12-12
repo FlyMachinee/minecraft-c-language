@@ -981,7 +981,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
                 case 16 -> 4;
                 default -> throw new IllegalArgumentException("Unsupported scale: " + scale);
             };
-            target.add(new AddLeftShift(ptr, index, shiftAmount, dst));
+            target.add(new AddLeftShift(AsmType.DWORD, ptr, index, shiftAmount, dst));
         } else {
             // 对于任意的 scale，使用乘法
             target.add(new Binary(BinaryOperator.MULTIPLY, AsmType.DWORD, index, new Immediate(scale), T1));

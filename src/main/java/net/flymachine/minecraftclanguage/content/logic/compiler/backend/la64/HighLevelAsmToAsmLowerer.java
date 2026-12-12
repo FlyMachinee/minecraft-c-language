@@ -923,20 +923,21 @@ public final class HighLevelAsmToAsmLowerer implements HighLevelVisitor<Void> {
 
     @Override
     public Void visit(AddLeftShift inst) {
-        // alsl.d rd, rj, rk, sa2
+        // alsl.w/d rd, rj, rk, sa2
         // rd = (rj << (sa2 + 1)) + rk
-
+        AsmType asmType = inst.asmType;
         HighLevelOperand base = inst.base;
         HighLevelOperand index = inst.index;
         int sa2 = inst.shiftAmount - 1;
         HighLevelOperand dst = inst.dst;
         testBinaryHighLevelOperand(base, index, dst);
 
-        GeneralPurposeRegister baseReg = (GeneralPurposeRegister) loadOperand(AsmType.DWORD, base, T0, T0);
-        GeneralPurposeRegister indexReg = (GeneralPurposeRegister) loadOperand(AsmType.DWORD, index, T1, T1);
+        GeneralPurposeRegister baseReg = (GeneralPurposeRegister) loadOperand(asmType, base, T0, T0);
+        GeneralPurposeRegister indexReg = (GeneralPurposeRegister) loadOperand(asmType, index, T1, T1);
         GeneralPurposeRegister dstReg = (GeneralPurposeRegister) calcDestination(dst, T0);
-        emitInst("alsl.d", dstReg, indexReg, baseReg, new LA64AsmImmOperand(sa2));
-        storeToDest(AsmType.DWORD, dstReg, dst, T1);
+        String mnemonic = asmType.equals(AsmType.DWORD) ? "alsl.d" : "alsl.w";
+        emitInst(mnemonic, dstReg, indexReg, baseReg, new LA64AsmImmOperand(sa2));
+        storeToDest(asmType, dstReg, dst, T1);
         return null;
     }
 

@@ -1,5 +1,6 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction;
 
+import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.AsmType;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.operand.HighLevelOperand;
 
 import java.io.PrintStream;
@@ -10,6 +11,8 @@ import java.io.PrintStream;
  * 可能使用的临时寄存器：T0 T1
  */
 public class AddLeftShift implements HighLevelInstruction {
+    public final AsmType asmType;
+
     /**
      * 如有需要，会将 base 加载至 T0
      */
@@ -24,10 +27,15 @@ public class AddLeftShift implements HighLevelInstruction {
      */
     public HighLevelOperand dst;
 
-    public AddLeftShift(HighLevelOperand base, HighLevelOperand index, int shiftAmount, HighLevelOperand dst) {
+    public AddLeftShift(AsmType asmType, HighLevelOperand base, HighLevelOperand index, int shiftAmount,
+        HighLevelOperand dst) {
+        if (asmType != AsmType.DWORD && asmType != AsmType.WORD) {
+            throw new IllegalArgumentException("AddLeftShift only supports DWORD/WORD type");
+        }
         if (shiftAmount < 1 || shiftAmount > 4) {
             throw new IllegalArgumentException("shiftAmount must be between 1 and 4");
         }
+        this.asmType = asmType;
         this.base = base;
         this.index = index;
         this.shiftAmount = shiftAmount;
