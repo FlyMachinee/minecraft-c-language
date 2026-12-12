@@ -116,6 +116,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
     private List<HighLevelInstruction> target;
 
     private long maxCallStackArgSize;
+    private boolean isLeafFunction;
 
     private Immediate immediate(Constant constant) {
         return new Immediate(constant.toByteRepresentation());
@@ -132,6 +133,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
     private HighLevelFunction lowerFunction(TacFunction tacFunction) {
         target = new ArrayList<>();
         maxCallStackArgSize = 0;
+        isLeafFunction = true;
 
         SymbolTable.Entry entry = symbolTable.get(tacFunction.name);
         FunctionType funcType = (FunctionType) entry.type;
@@ -204,7 +206,8 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
             instruction.accept(this);
         }
         functionSignature = null;
-        HighLevelFunction function = new HighLevelFunction(tacFunction.name, tacFunction.global, signature, target);
+        HighLevelFunction function = new HighLevelFunction(
+            tacFunction.name, tacFunction.global, signature, isLeafFunction, target);
         function.maxCallStackArgSize = maxCallStackArgSize;
         return function;
     }
@@ -686,6 +689,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
 
     @Override
     public Void visit(TacDirectCall inst) {
+        isLeafFunction = false;
         SymbolTable.Entry entry = symbolTable.get(inst.funcDesignator);
         Signature signature = CallingConvention.allocate((FunctionType) entry.type);
         passArguments(inst.args, inst.dst, signature);
@@ -1004,6 +1008,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
 
     @Override
     public Void visit(TacIndirectCall inst) {
+        isLeafFunction = false;
         Type funcType = getType(inst.funcPtr);
         FunctionType ft = (FunctionType) ((PointerType) funcType).referencedType();
         Signature signature = CallingConvention.allocate(ft);

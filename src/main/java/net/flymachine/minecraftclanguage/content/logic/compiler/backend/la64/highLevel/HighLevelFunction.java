@@ -45,8 +45,12 @@ public class HighLevelFunction implements HighLevelTopLevel {
      */
     public final boolean useFp = true;
 
+    public final boolean isLeaf;
+
     /**
      * 保存的寄存器，默认为 $ra 和 $fp
+     * 对于叶子函数，会省去 $ra 的保存
+     * 在 O1/O2 优化下，可能会保存更多的寄存器
      */
     public final List<LA64Register> savedRegisters = new ArrayList<>();
 
@@ -60,13 +64,17 @@ public class HighLevelFunction implements HighLevelTopLevel {
      */
     public long maxCallStackArgSize = 0;
 
-    public HighLevelFunction(String name, boolean global, Signature signature, List<HighLevelInstruction> insts) {
+    public HighLevelFunction(String name, boolean global, Signature signature, boolean isLeaf,
+        List<HighLevelInstruction> insts) {
         this.name = name;
         this.global = global;
         this.signature = signature;
         this.insts = insts;
-        this.savedRegisters.add(GeneralPurposeRegister.RA);
+        this.isLeaf = isLeaf;
         this.savedRegisters.add(GeneralPurposeRegister.FP);
+        if (!isLeaf) {
+            this.savedRegisters.add(GeneralPurposeRegister.RA);
+        }
     }
 
     /**
