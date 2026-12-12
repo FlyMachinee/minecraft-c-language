@@ -22,7 +22,7 @@ public final class ProcedureContext {
         this.symbolTable = symbolTable;
         this.interner = new OperandInterner();
         this.collector = new UseDefCollector(interner);
-        this.cfg = HighLevelControlFlowGraphHelper.build(function);
+        this.cfg = null;
     }
 
     public HighLevelFunction func() { return func; }

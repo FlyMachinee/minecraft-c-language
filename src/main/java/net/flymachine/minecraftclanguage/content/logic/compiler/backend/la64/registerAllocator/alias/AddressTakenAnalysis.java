@@ -17,12 +17,10 @@ public final class AddressTakenAnalysis {
 
     private BitSet run(ProcedureContext ctx) {
         BitSet aliasedPseudo = new BitSet();
-        for (var block : ctx.cfg().blocks()) {
-            for (var inst : block.instructions()) {
-                if (inst instanceof LoadAddress loadAddress) {
-                    if (loadAddress.obj instanceof Pseudo pseudo) {
-                        aliasedPseudo.set(ctx.interner().intern(pseudo));
-                    }
+        for (var inst : ctx.func().insts) {
+            if (inst instanceof LoadAddress loadAddress) {
+                if (loadAddress.obj instanceof Pseudo pseudo) {
+                    aliasedPseudo.set(ctx.interner().intern(pseudo));
                 }
             }
         }

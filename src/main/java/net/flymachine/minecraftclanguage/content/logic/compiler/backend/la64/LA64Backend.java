@@ -40,6 +40,9 @@ public final class LA64Backend {
                 if (topLevel instanceof HighLevelFunction func) {
                     IntegerStrengthReduction.run(func);
                     ProcedureContext ctx = new ProcedureContext(func, backendSymbolTable);
+                    ShiftAddFusion.run(ctx);
+
+                    ctx.updateCfg();
 
                     if (options.dumping().contains(CompilerOptions.DumpKind.HL_ASM_RAW)) {
                         System.out.println("=== Dumping HLAsm Control Flow Graph for " + func.name + " ===");
