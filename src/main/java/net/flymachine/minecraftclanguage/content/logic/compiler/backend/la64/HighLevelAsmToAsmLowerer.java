@@ -176,6 +176,9 @@ public final class HighLevelAsmToAsmLowerer implements HighLevelVisitor<Void> {
 
     private void generatePrologue(HighLevelFunction function) {
         long size = function.getStackFrameSize();
+        if (size == 0) {
+            return;
+        }
         // 申请栈空间
         lowerBinary(Binary.Operator.ADD, AsmType.DWORD, SP, new Immediate(-size), SP);
 
@@ -192,6 +195,9 @@ public final class HighLevelAsmToAsmLowerer implements HighLevelVisitor<Void> {
 
     private void generateEpilogue(HighLevelFunction function) {
         long size = function.getStackFrameSize();
+        if (size == 0) {
+            return;
+        }
         long offset = function.returnBigStruct() ? -8 : 0;
         // 恢复被调用者保存寄存器
         for (LA64Register reg : function.savedRegisters) {
@@ -201,8 +207,6 @@ public final class HighLevelAsmToAsmLowerer implements HighLevelVisitor<Void> {
         }
         // 释放栈空间
         lowerBinary(Binary.Operator.ADD, AsmType.DWORD, SP, new Immediate(size), SP);
-        // 返回
-        emitInst("ret");
     }
 
     @Override
@@ -303,6 +307,7 @@ public final class HighLevelAsmToAsmLowerer implements HighLevelVisitor<Void> {
     @Override
     public Void visit(Ret inst) {
         generateEpilogue(functionContext);
+        emitInst("ret");
         return null;
     }
 

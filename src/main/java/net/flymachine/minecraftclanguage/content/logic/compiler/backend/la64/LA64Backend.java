@@ -66,6 +66,14 @@ public final class LA64Backend {
         ReplacePseudoOperandPass replacePseudoOperandPass = new ReplacePseudoOperandPass(backendSymbolTable);
         replacePseudoOperandPass.runOnProgram(highLevelProgram);
 
+        if (options.optimization().level() != CompilerOptions.OptimizationLevel.O0) {
+            for (HighLevelTopLevel topLevel : highLevelProgram.topLevels) {
+                if (topLevel instanceof HighLevelFunction func) {
+                    omitFpSave(func);
+                }
+            }
+        }
+
         if (options.dumping().contains(CompilerOptions.DumpKind.HL_ASM_PSEUDO)) {
             System.out.println("=== Dumping High-Level Assembly after pseudo operand replacement ===");
             highLevelProgram.dumpPretty(System.out);
@@ -74,5 +82,16 @@ public final class LA64Backend {
         }
 
         return new HighLevelAsmToAsmLowerer(backendSymbolTable).lower(highLevelProgram);
+    }
+
+    private static void omitFpSave(HighLevelFunction function) {
+        // 函数不使用 $fp 时，省去对 $fp 的保存和恢复
+        // 这包括：栈帧的建立以及恢复（$ra、callee-saved 寄存器、局部变量）、函数的栈上实参（需要通过 $fp 访问）、
+        // 以及函数是否返回大结构体（此时返回地址保存在栈帧，需要通过 $fp 访问）
+        if (function.isLeaf && function.variableSize == 0
+            && function.signature.stackSize() == 0 && !function.returnBigStruct()
+            && function.savedRegisters.size() == 1) {
+            function.savedRegisters.clear();
+        }
     }
 }

@@ -40,11 +40,6 @@ public class HighLevelFunction implements HighLevelTopLevel {
      */
     public static final int STACK_ALIGNMENT = 16;
 
-    /**
-     * 是否使用帧指针 $fp 寻址
-     */
-    public final boolean useFp = true;
-
     public final boolean isLeaf;
 
     /**
