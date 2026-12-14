@@ -86,7 +86,11 @@ public final class LA64Backend {
             System.out.println();
         }
 
-        return new HighLevelAsmToAsmLowerer(backendSymbolTable).lower(highLevelProgram);
+        List<LA64AsmStatement> assembly = new HighLevelAsmToAsmLowerer(backendSymbolTable).lower(highLevelProgram);
+        if (options.optimization().level() != CompilerOptions.OptimizationLevel.O0) {
+            return StackLoadForwardingPeephole.run(assembly);
+        }
+        return assembly;
     }
 
     private static void omitFpSave(HighLevelFunction function) {
