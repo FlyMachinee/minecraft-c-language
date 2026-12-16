@@ -42,7 +42,7 @@ public final class FunctionTypeNode extends TypeNode {
     @Override
     public FunctionTypeNode unwrap() {
         return new FunctionTypeNode(
-            wholeLoc, retType.unwrap(), paramTypes.stream().map(TypeNode::unwrap).toList(), params);
+            wholeLoc, retType.unwrap(), paramTypes.stream().map(TypeNode::unwrap).collect(Collectors.toList()), params);
     }
 
     @Override
