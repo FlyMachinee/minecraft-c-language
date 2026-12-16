@@ -20,19 +20,7 @@ public final class StructType extends RecordType<StructInfo> {
 
     @Override
     public String format(String declarator) {
-        String name = isConst ? "const struct " : "struct ";
-        if (info.tag() != null) {
-            name += info.tag();
-        } else {
-            name += " <anonymous>";
-        }
-        if (declarator.isEmpty()) {
-            return name;
-        }
-        if (declarator.startsWith("[")) {
-            return name + declarator;
-        }
-        return name + " " + declarator;
+        return format(declarator, "struct");
     }
 
     @Override

@@ -113,4 +113,20 @@ public sealed abstract class RecordType<I extends RecordInfo> extends Type permi
     public final AsmType toAsmType() {
         return isComplete() ? new AsmType.ByteArray(sizeof(), alignof()) : AsmType.DUMMY;
     }
+
+    protected String format(String declarator, String classification) {
+        String name = isConst ? "const " + classification + " " : classification + " ";
+        if (info.tag() != null) {
+            name += info.tag();
+        } else {
+            name += "<anonymous>";
+        }
+        if (declarator.isEmpty()) {
+            return name;
+        }
+        if (declarator.startsWith("[")) {
+            return name + declarator;
+        }
+        return name + " " + declarator;
+    }
 }
