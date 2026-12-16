@@ -118,7 +118,7 @@ public final class CallingConvention {
         }
     }
 
-    private static FlatInfo flatten(Type type) {
+    private static @Nullable FlatInfo flatten(Type type) {
         type = type.unwrap();
         if (type.isDouble()) {
             return new FlatInfo(1, 0, true);
@@ -129,6 +129,9 @@ public final class CallingConvention {
         if (type instanceof ArrayType at) {
             int n = (int) at.size().value();
             FlatInfo elem = flatten(at.elementType());
+            if (elem == null) {
+                return null;
+            }
             return new FlatInfo(elem.floatCount() * n, elem.intCount() * n, elem.isFirstFloat());
         }
         if (type instanceof StructType st) {
@@ -137,6 +140,9 @@ public final class CallingConvention {
             List<Field> fields = st.fields();
             for (int idx = 0; idx < fields.size(); idx++) {
                 FlatInfo fi = flatten(fields.get(idx).type);
+                if (fi == null) {
+                    return null;
+                }
                 if (idx == 0) {
                     firstFloat = fi.isFirstFloat();
                 }
@@ -145,11 +151,9 @@ public final class CallingConvention {
             }
             return new FlatInfo(f, i, firstFloat);
         }
-        if (type instanceof UnionType ut) {
-            // 联合体展开时一律按整数处理
-            long size = ut.sizeof();
-            int intCount = (int) ((size + GRLEN - 1) / GRLEN);
-            return new FlatInfo(0, intCount, false);
+        if (type.isUnion()) {
+            // 含联合体成员的聚合体整体走默认路径，与 gcc 和 clang 看齐
+            return null;
         }
         throw new IllegalArgumentException("Unsupported type for flatten: " + type);
     }
@@ -205,18 +209,16 @@ public final class CallingConvention {
         }
 
         FlatInfo fi = flatten(st);
-
+        if (fi != null) {
+            if (fi.onlyFloat()) {
+                return size <= GRLEN ? allocateSingleFar(s) : allocateFarPair(s);
+            }
+            if (size > GRLEN && fi.floatCount() == 1 && fi.intCount() == 1) {
+                return allocateMixedFarGar(fi, s);
+            }
+        }
         if (size <= GRLEN) {
-            return fi.onlyFloat() ? allocateSingleFar(s) : allocateSingleGar(slotAsmType(size), s);
-        }
-
-        // GRLEN < size <= 2 * GRLEN
-        if (fi.onlyFloat()) {
-            // 只可能是两个 double
-            return allocateFarPair(s);
-        }
-        if (fi.floatCount() == 1 && fi.intCount() == 1) {
-            return allocateMixedFarGar(fi, s);
+            return allocateSingleGar(slotAsmType(size), s);
         }
         return allocateGarPair(s, GRLEN, size - GRLEN);
     }
