@@ -11,7 +11,6 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.common.cfg.node.
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.dataflow.DataFlowResult;
 
 import java.util.BitSet;
-import java.util.Objects;
 import java.util.function.Consumer;
 
 public final class InterferenceGraphBuilder {
@@ -30,8 +29,10 @@ public final class InterferenceGraphBuilder {
         // 添加所有对应的 Pseudo 至图中
         ctx.func().insts.forEach(inst -> inst.accept(new OperandVisitor(operand -> {
             if (operand instanceof Pseudo pseudo) {
-                BackendSymbolTable.ObjectEntry entry = (BackendSymbolTable.ObjectEntry)
-                    Objects.requireNonNull(ctx.symbolTable().get(pseudo.name()));
+                BackendSymbolTable.Entry e = ctx.symbolTable().get(pseudo.name());
+                if (!(e instanceof BackendSymbolTable.ObjectEntry entry)) {
+                    return;
+                }
                 if (!entry.isStatic() && !ctx.addressTakenPseudos().get(ctx.interner().intern(pseudo)) &&
                     allow.isGpr == (entry.asmType() != AsmType.DOUBLE)) {
                     if (!graph.hasNode(operand)) {

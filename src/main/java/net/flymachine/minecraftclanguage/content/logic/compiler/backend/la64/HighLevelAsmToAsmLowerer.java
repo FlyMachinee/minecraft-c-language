@@ -866,7 +866,9 @@ public final class HighLevelAsmToAsmLowerer implements HighLevelVisitor<Void> {
             visit(new Binary(Binary.Operator.ADD, AsmType.DWORD, objMem.gpr(), new Immediate(objMem.offset()), dstReg));
         } else if (obj instanceof Data objData) {
             // 通过宏指令获取
-            boolean isConstant = ((BackendSymbolTable.ObjectEntry) backendSymbolTable.get(objData.name())).isConstant();
+            boolean isConstant =
+                (backendSymbolTable.get(objData.name()) instanceof BackendSymbolTable.ObjectEntry objEntry) &&
+                objEntry.isConstant();
             var symOp = new LA64AsmSymOperand(isConstant ? ".L" + objData.name() : objData.name(), objData.offset());
             emitInst("la.pcrel", dstReg, symOp);
         } else {
