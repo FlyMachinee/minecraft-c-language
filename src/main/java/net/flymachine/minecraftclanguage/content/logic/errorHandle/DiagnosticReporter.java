@@ -2,6 +2,8 @@ package net.flymachine.minecraftclanguage.content.logic.errorHandle;
 
 import net.flymachine.minecraftclanguage.content.logger.ConsoleLogger;
 import net.flymachine.minecraftclanguage.content.logger.Logger;
+import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.Type;
+import net.flymachine.minecraftclanguage.content.logic.compiler.frontend.c99.ast.node.type.TypeNode;
 
 import java.util.Stack;
 
@@ -96,6 +98,22 @@ public class DiagnosticReporter {
 
     public String white(SourceLocation loc) {
         return logger.white(byLocation(loc));
+    }
+
+    public String typename(Type type) {
+        String msg = "'" + white(type.typename()) + "'";
+        if (type.containsAlias()) {
+            msg += " {aka '" + white(type.unwrap().typename()) + "'}";
+        }
+        return msg;
+    }
+
+    public String typename(TypeNode type) {
+        String msg = "'" + white(type.typename()) + "'";
+        if (type.containsAlias()) {
+            msg += " {aka '" + white(type.unwrap().typename()) + "'}";
+        }
+        return msg;
     }
 
     public String byLocation(SourceLocation loc) {

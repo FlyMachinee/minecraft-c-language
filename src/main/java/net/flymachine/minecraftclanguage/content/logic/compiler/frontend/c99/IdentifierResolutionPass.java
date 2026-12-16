@@ -666,8 +666,7 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
     private void panicWithPreviousRef(String msg, IdentifierNode id, IdentifierEntry previous) {
         reporter.error(id.wholeLoc, msg);
         msg = "previous " + (previous.defined ? "definition" : "declaration") + " of '" +
-              reporter.white(id.name) + "' with type '" +
-              reporter.white(previous.t.typename()) + "'";
+              reporter.white(id.name) + "' with type " + reporter.typename(previous.t);
         reporter.note(previous.id.wholeLoc, msg);
     }
 

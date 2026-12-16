@@ -83,9 +83,8 @@ public final class InitializerHelper {
             sin.exp.expType = sin.exp.expType.removeConst();
 
             if (!typeChecker.validConvertAsIfByAssignment(sin.exp, typeToInit)) {
-                String msg = "incompatible types when initializing type '" +
-                             reporter.white(typeToInit.typename()) +
-                             "' using type '" + reporter.white(sin.exp.expType.typename()) + "'";
+                String msg = "incompatible types when initializing type " + reporter.typename(typeToInit) +
+                             " using type " + reporter.typename(sin.exp.expType);
                 reporter.error(sin.exp.wholeLoc, msg);
             } else {
                 sin.exp = typeChecker.convertTo(sin.exp, typeToInit);
@@ -99,9 +98,8 @@ public final class InitializerHelper {
         ArrayType at, StringLiteralNode str, InitializerNode original) {
         if (!at.elementType().isCharacter()) {
             typeChecker.checkExpression(str);
-            String msg = "cannot initialize array of '" +
-                         reporter.white(at.elementType().removeQualifiers().typename()) +
-                         "' from a string literal with type array of '" +
+            String msg = "cannot initialize array of " + reporter.typename(at.elementType().removeQualifiers()) +
+                         " from a string literal with type array of '" +
                          reporter.white("char") + "'";
             reporter.error(str.getWholeLocation(), msg);
             return zeroInitializer(at);
@@ -109,10 +107,9 @@ public final class InitializerHelper {
 
         long size = at.size().value();
         if (str.literal.length > size) {
-            reporter.error(original.getWholeLocation(),
-                           "initializer-string for array of '" +
-                           reporter.white(at.elementType().removeQualifiers().typename()) +
-                           "' is too long");
+            String msg = "initializer-string for array of " + reporter.typename(at.elementType().removeQualifiers()) +
+                         " is too long";
+            reporter.error(original.getWholeLocation(), msg);
             return zeroInitializer(at);
         }
         SingleInitializerNode sin = new SingleInitializerNode(str);
@@ -230,9 +227,8 @@ public final class InitializerHelper {
             if (!firstSingle.exp.expType.isError()) {
                 firstSingle.exp.expType = firstSingle.exp.expType.removeConst();
                 if (!typeChecker.validConvertAsIfByAssignment(firstSingle.exp, typeToInit)) {
-                    String msg = "incompatible types when initializing type '" +
-                                 reporter.white(typeToInit.typename()) +
-                                 "' using type '" + reporter.white(firstSingle.exp.expType.typename()) + "'";
+                    String msg = "incompatible types when initializing type " + reporter.typename(typeToInit) +
+                                 " using type " + reporter.typename(firstSingle.exp.expType);
                     reporter.error(firstSingle.exp.wholeLoc, msg);
                 } else {
                     firstSingle.exp = typeChecker.convertTo(firstSingle.exp, typeToInit);
@@ -278,9 +274,9 @@ public final class InitializerHelper {
                     if (innerArray.elementType().isCharacter()) {
                         long innerSize = innerArray.size().value();
                         if (str.literal.length > innerSize) {
-                            String msg = "initializer-string for array of '" +
-                                         reporter.white(innerArray.elementType().removeQualifiers().typename()) +
-                                         "' is too long";
+                            String msg = "initializer-string for array of " +
+                                         reporter.typename(innerArray.elementType().removeQualifiers()) +
+                                         " is too long";
                             reporter.error(sin.getWholeLocation(), msg);
                         }
                         sin.exp.expType = innerArray;
@@ -289,9 +285,9 @@ public final class InitializerHelper {
                         cursor.store(full, sin);
                     } else {
                         typeChecker.checkExpression(str);
-                        String msg = "cannot initialize array of '" +
-                                     reporter.white(innerArray.elementType().removeQualifiers().typename()) +
-                                     "' from a string literal with type array of '" +
+                        String msg = "cannot initialize array of " +
+                                     reporter.typename(innerArray.elementType().removeQualifiers()) +
+                                     " from a string literal with type array of '" +
                                      reporter.white("char") + "'";
                         reporter.error(sin.getWholeLocation(), msg);
                     }
@@ -335,9 +331,8 @@ public final class InitializerHelper {
                 if (!sin.exp.expType.isError()) {
                     sin.exp.expType = sin.exp.expType.removeConst();
                     if (!typeChecker.validConvertAsIfByAssignment(sin.exp, subtype)) {
-                        String msg = "incompatible types when initializing type '" +
-                                     reporter.white(subtype.typename()) +
-                                     "' using type '" + reporter.white(sin.exp.expType.typename()) + "'";
+                        String msg = "incompatible types when initializing type " + reporter.typename(subtype) +
+                                     " using type " + reporter.typename(sin.exp.expType);
                         reporter.error(sin.getWholeLocation(), msg);
                     } else {
                         sin.exp = typeChecker.convertTo(sin.exp, subtype);
@@ -423,7 +418,7 @@ public final class InitializerHelper {
                 // 结构体/联合体中只允许出现成员指代符
                 String memberName = mdn.member.name;
                 if (!rt.hasField(memberName)) {
-                    String msg = "'" + reporter.white(rt.typename()) + "' has no member named '"
+                    String msg = reporter.typename(rt) + " has no member named '"
                                  + reporter.white(memberName) + "'";
                     reporter.error(mdn.member.wholeLoc, msg);
                     memberName = rt.info().fields().get(0).name;

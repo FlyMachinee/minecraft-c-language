@@ -155,8 +155,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             // 若表达式的类型与函数的返回类型不同，则如同赋值给该函数返回类型的对象一般对其值进行转换
             if (!validConvertAsIfByAssignment(node.exp, retType)) {
                 String msg =
-                    "incompatible types when returning type '" + reporter.white(node.exp.expType.typename()) +
-                    "' but '" + reporter.white(retType.typename()) + "' was expected";
+                    "incompatible types when returning type " + reporter.typename(node.exp.expType) +
+                    " but '" + reporter.typename(retType) + " was expected";
                 reporter.error(node.exp.wholeLoc, msg);
                 return null;
             }
@@ -231,7 +231,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         if (exp.expType instanceof RecordType<?> rt) {
             if (!rt.isComplete()) {
                 String kind = rt.isStruct() ? "struct" : "union";
-                String msg = "invalid use of incomplete " + kind + " type '" + reporter.white(rt.typename()) + "'";
+                String msg = "invalid use of incomplete " + kind + " type " + reporter.typename(exp.expType);
                 reporter.error(exp.wholeLoc, msg);
                 exp.expType = ErrorType.INSTANCE;
             }
@@ -253,8 +253,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             case POSITIVE, NEGATE -> {
                 if (!node.exp.expType.isArithmetic()) {
                     String type = node.op.op == UnaryOperator.POSITIVE ? "plus" : "minus";
-                    String msg = "operand of unary " + type + " must have arithmetic type; have '" +
-                                 reporter.white(node.exp.expType.typename()) + "'";
+                    String msg = "operand of unary " + type + " must have arithmetic type; have " +
+                                 reporter.typename(node.exp.expType);
                     reporter.error(node.op.wholeLoc, msg);
                     yield ErrorType.INSTANCE;
                 }
@@ -269,8 +269,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             }
             case COMPLEMENT -> {
                 if (!node.exp.expType.isInteger()) {
-                    String msg = "operand of bitwise complement must have integer type; have '" +
-                                 reporter.white(node.exp.expType.typename()) + "'";
+                    String msg = "operand of bitwise complement must have integer type; have " +
+                                 reporter.typename(node.exp.expType);
                     reporter.error(node.op.wholeLoc, msg);
                     yield ErrorType.INSTANCE;
                 }
@@ -284,8 +284,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             }
             case NOT -> {
                 if (!node.exp.expType.isScalar()) {
-                    String msg = "operand of logical negation must have scalar type; have '" +
-                                 reporter.white(node.exp.expType.typename()) + "'";
+                    String msg = "operand of logical negation must have scalar type; have " +
+                                 reporter.typename(node.exp.expType);
                     reporter.error(node.op.wholeLoc, msg);
                     yield ErrorType.INSTANCE;
                 }
@@ -359,23 +359,23 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                     node.lhs = convertTo(node.lhs, BasicType.LONG);
                     ptr = rhsPt;
                 } else {
-                    String msg = "invalid operands to binary operator + (have '" +
-                                 reporter.white(lhsType.typename()) + "' and '" +
-                                 reporter.white(rhsType.typename()) + "')";
+                    String msg = "invalid operands to binary operator + (have " +
+                                 reporter.typename(lhsType) + " and " +
+                                 reporter.typename(rhsType) + ")";
                     reporter.error(node.op.wholeLoc, msg);
                     yield ErrorType.INSTANCE;
                 }
 
                 Type referencedType = ptr.referencedType();
                 if (!referencedType.isComplete()) {
-                    String msg = "pointer to incomplete type '" + reporter.white(referencedType.typename()) +
-                                 "' used in addition";
+                    String msg = "pointer to incomplete type " + reporter.typename(referencedType) +
+                                 " used in addition";
                     reporter.error(node.op.wholeLoc, msg);
                     yield ErrorType.INSTANCE;
                 }
                 if (referencedType.isFunction()) {
-                    String msg = "pointer to function type '" + reporter.white(referencedType.typename()) +
-                                 "' used in addition";
+                    String msg = "pointer to function type " + reporter.typename(referencedType) +
+                                 " used in addition";
                     reporter.error(node.op.wholeLoc, msg);
                     yield ErrorType.INSTANCE;
                 }
@@ -395,14 +395,14 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                 Function<PointerType, Boolean> check = (pt) -> {
                     Type referencedType = pt.referencedType();
                     if (!referencedType.isComplete()) {
-                        String msg = "pointer to incomplete type '" + reporter.white(referencedType.typename()) +
-                                     "' used in subtraction";
+                        String msg = "pointer to incomplete type " + reporter.typename(referencedType) +
+                                     " used in subtraction";
                         reporter.error(node.op.wholeLoc, msg);
                         return false;
                     }
                     if (referencedType.isFunction()) {
-                        String msg = "pointer to function type '" + reporter.white(referencedType.typename()) +
-                                     "' used in subtraction";
+                        String msg = "pointer to function type " + reporter.typename(referencedType) +
+                                     " used in subtraction";
                         reporter.error(node.op.wholeLoc, msg);
                         return false;
                     }
@@ -422,18 +422,18 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                     }
                 }
 
-                String msg = "invalid operands to binary operator - (have '" +
-                             reporter.white(lhsType.typename()) + "' and '" +
-                             reporter.white(rhsType.typename()) + "')";
+                String msg = "invalid operands to binary operator - (have " +
+                             reporter.typename(lhsType) + " and " +
+                             reporter.typename(rhsType) + ")";
                 reporter.error(node.op.wholeLoc, msg);
                 yield ErrorType.INSTANCE;
             }
             case MULTIPLY, DIVIDE -> {
                 if (!lhsType.isArithmetic() || !rhsType.isArithmetic()) {
                     String msg = "operands of binary operator " + node.op.op.getSymbol() +
-                                 " must have arithmetic type; have '" +
-                                 reporter.white(lhsType.typename()) + "' and '" +
-                                 reporter.white(rhsType.typename()) + "'";
+                                 " must have arithmetic type; have " +
+                                 reporter.typename(lhsType) + " and " +
+                                 reporter.typename(rhsType);
                     reporter.error(node.op.wholeLoc, msg);
                     yield ErrorType.INSTANCE;
                 }
@@ -445,9 +445,9 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             case MODULO, BITWISE_AND, BITWISE_OR, BITWISE_XOR -> {
                 if (!lhsType.isInteger() || !rhsType.isInteger()) {
                     String msg = "operands of binary operator " + node.op.op.getSymbol() +
-                                 " must have integer type; have '" +
-                                 reporter.white(lhsType.typename()) + "' and '" +
-                                 reporter.white(rhsType.typename()) + "'";
+                                 " must have integer type; have " +
+                                 reporter.typename(lhsType) + " and " +
+                                 reporter.typename(rhsType);
                     reporter.error(node.op.wholeLoc, msg);
                     yield ErrorType.INSTANCE;
                 }
@@ -459,9 +459,9 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             case LEFT_SHIFT, RIGHT_SHIFT -> {
                 if (!lhsType.isInteger() || !rhsType.isInteger()) {
                     String msg = "operands of binary operator " + node.op.op.getSymbol() +
-                                 " must have integer type; have '" +
-                                 reporter.white(lhsType.typename()) + "' and '" +
-                                 reporter.white(rhsType.typename()) + "'";
+                                 " must have integer type; have " +
+                                 reporter.typename(lhsType) + " and " +
+                                 reporter.typename(rhsType);
                     reporter.error(node.op.wholeLoc, msg);
                     yield ErrorType.INSTANCE;
                 }
@@ -477,9 +477,9 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             case LOGICAL_AND, LOGICAL_OR -> {
                 if (!lhsType.isScalar() || !rhsType.isScalar()) {
                     String msg = "operands of logical operator " + node.op.op.getSymbol() +
-                                 " must have scalar type; have '" +
-                                 reporter.white(lhsType.typename()) + "' and '" +
-                                 reporter.white(rhsType.typename()) + "'";
+                                 " must have scalar type; have " +
+                                 reporter.typename(lhsType) + " and " +
+                                 reporter.typename(rhsType);
                     reporter.error(node.op.wholeLoc, msg);
                     yield ErrorType.INSTANCE;
                 }
@@ -505,8 +505,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                         yield BasicType.INT;
                     }
                 }
-                String msg = "cannot compare between '" + reporter.white(lhsType.typename()) + "' and '" +
-                             reporter.white(rhsType.typename()) + "'";
+                String msg = "cannot compare between " + reporter.typename(lhsType) + " and " +
+                             reporter.typename(rhsType);
                 reporter.error(node.op.wholeLoc, msg);
                 yield ErrorType.INSTANCE;
             }
@@ -537,8 +537,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                     }
                 }
                 if (commonType.isError()) {
-                    String msg = "cannot compare between '" + reporter.white(lhsType.typename()) + "' and '" +
-                                 reporter.white(rhsType.typename()) + "'";
+                    String msg = "cannot compare between " + reporter.typename(lhsType) + " and " +
+                                 reporter.typename(rhsType);
                     reporter.error(node.op.wholeLoc, msg);
                     yield ErrorType.INSTANCE;
                 }
@@ -605,7 +605,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             }
             // 不能是不完整类型
             if (!elementType.getType().isComplete()) {
-                String msg = "array type has incomplete element type '" + reporter.white(elementType.typename()) + "'";
+                String msg = "array type has incomplete element type " + reporter.typename(elementType);
                 reporter.error(id == null ? at.wholeLoc : id.wholeLoc, msg);
             }
 
@@ -651,13 +651,13 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             // 不完整类型
             String typename = t.typename();
             if (id == null) {
-                String msg = "storage size of object isn't known; have type '" + reporter.white(typename) + "'";
+                String msg = "storage size of object isn't known; have type " + reporter.typename(t);
                 reporter.error(t.wholeLoc, msg);
             } else {
                 // 可能被重命名，使用 location 获取
                 String msg =
                     "storage size of '" + reporter.white(reporter.byLocation(id.wholeLoc)) +
-                    "' isn't known; have type '" + reporter.white(typename) + "'";
+                    "' isn't known; have type " + reporter.typename(t);
                 reporter.error(id.wholeLoc, msg);
             }
         }
@@ -706,8 +706,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                     String msg = "field '" + reporter.white(fieldName.name) + "' declared as a function";
                     reporter.error(fieldName.wholeLoc, msg);
                 } else if (!fieldType.getType().isComplete()) {
-                    String msg = "field '" + reporter.white(fieldName.name) + "' has incomplete type '" +
-                                 reporter.white(fieldType.typename()) + "'";
+                    String msg = "field '" + reporter.white(fieldName.name) + "' has incomplete type " +
+                                 reporter.typename(fieldType);
                     reporter.error(fieldName.wholeLoc, msg);
                 } else if (!duplicated) {
                     // 成员合法，添加到结构体中
@@ -825,8 +825,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         String msg, IdentifierNode id, SymbolTable.Entry previous, boolean defined) {
         reporter.error(id.wholeLoc, msg);
         msg = "previous " + (defined ? "definition" : "declaration") + " of '" +
-              reporter.white(id.name) + "' with type '" + reporter.white(previous.type.typename()) +
-              "'";
+              reporter.white(id.name) + "' with type " + reporter.typename(previous.type);
         reporter.note(previous.id.wholeLoc, msg);
     }
 
@@ -898,25 +897,23 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         TypeNode retType = funcType.retType;
         if (retType instanceof FunctionTypeNode || retType instanceof ArrayTypeNode) {
             // 返回值类型不合法
-            String typename = funcType.retType.typename();
             if (id == null) {
-                String msg = "function has invalid return type '" + reporter.white(typename) + "'";
+                String msg = "function has invalid return type " + reporter.typename(retType);
                 reporter.error(funcType.retType.wholeLoc, msg);
             } else {
-                String msg = "function '" + reporter.white(id.name) + "' has invalid return type '" +
-                             reporter.white(typename) + "'";
+                String msg = "function '" + reporter.white(id.name) + "' has invalid return type " +
+                             reporter.typename(retType);
                 reporter.error(id.wholeLoc, msg);
             }
         } else if (isDefinition && !(retType instanceof VoidTypeNode) && !retType.getType().isComplete()) {
             // 若函数声明不是定义，则返回类型可以不完整
             // 返回值类型不完整
-            String typename = funcType.retType.typename();
             if (id == null) {
-                String msg = "function has incomplete return type '" + reporter.white(typename) + "'";
+                String msg = "function has incomplete return type " + reporter.typename(retType);
                 reporter.error(funcType.retType.wholeLoc, msg);
             } else {
-                String msg = "function '" + reporter.white(id.name) + "' has incomplete return type '" +
-                             reporter.white(typename) + "'";
+                String msg = "function '" + reporter.white(id.name) + "' has incomplete return type " +
+                             reporter.typename(retType);
                 reporter.error(id.wholeLoc, msg);
             }
         }
@@ -951,16 +948,15 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                 // 函数定义中，要求类型为完整类型
                 if (paramType instanceof VoidTypeNode || isDefinition && !paramType.getType().isComplete()) {
                     // 不完整类型
-                    String typename = paramType.typename();
                     if (param != null) {
                         // 可能被重命名，通过 location 获取
                         String msg =
                             "parameter '" + reporter.white(reporter.byLocation(param.wholeLoc)) +
-                            "' has incomplete type '" + reporter.white(typename) + "'";
+                            "' has incomplete type " + reporter.typename(paramType);
                         reporter.error(param.wholeLoc, msg);
                     } else {
                         String msg =
-                            "unnamed parameter " + (i + 1) + " has incomplete type '" + reporter.white(typename) + "'";
+                            "unnamed parameter " + (i + 1) + " has incomplete type " + reporter.typename(paramType);
                         reporter.error(paramType.getWholeLocation(), msg);
                     }
                 }
@@ -1216,8 +1212,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         if (previous.type.isFunction() != type.getType().isFunction()) {
             msg = "'" + reporter.white(id.name) + "' redeclared as different kind of symbol";
         } else {
-            msg = "conflicting types for '" + reporter.white(id.name) + "'; have '" +
-                  reporter.white(type.getType().typename()) + "'";
+            msg = "conflicting types for '" + reporter.white(id.name) + "'; have " + reporter.typename(type);
         }
         panicWithPreviousRef(msg, id, previous, alreadyDefined);
     }
@@ -1357,8 +1352,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         if (node.lhs.expType.isError()) {
             error = true;
         } else if (!isModifiableLvalueExpression(node.lhs)) {
-            String msg = "modifiable lvalue required as left operand of assignment; has type '" +
-                         reporter.white(node.lhs.expType.typename()) + "'";
+            String msg = "modifiable lvalue required as left operand of assignment; has type " +
+                         reporter.typename(node.lhs.expType);
             reporter.error(node.op.wholeLoc, msg);
             error = true;
         }
@@ -1377,8 +1372,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             // 简单赋值
             if (!validConvertAsIfByAssignment(node.rhs, node.lhs.expType)) {
                 String msg =
-                    "incompatible types when assigning type '" + reporter.white(node.lhs.expType.typename()) +
-                    "' using type '" + reporter.white(node.rhs.expType.typename()) + "'";
+                    "incompatible types when assigning type " + reporter.typename(node.lhs.expType) +
+                    " using type " + reporter.typename(node.rhs.expType);
                 reporter.error(node.rhs.wholeLoc, msg);
                 node.expType = ErrorType.INSTANCE;
                 return null;
@@ -1407,8 +1402,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         // 检查是否能 cast
         if (!validConvertAsIfByAssignment(binaryExp, node.lhs.expType)) {
             String msg =
-                "incompatible types when assigning type '" + reporter.white(node.lhs.expType.typename()) +
-                "' using type '" + reporter.white(node.rhs.expType.typename()) + "'";
+                "incompatible types when assigning type " + reporter.typename(node.lhs.expType) +
+                " using type " + reporter.typename(node.rhs.expType);
             reporter.error(node.op.wholeLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
@@ -1431,7 +1426,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             String msg = node.isIncrement ?
                 "modifiable lvalue required as increment operand" :
                 "modifiable lvalue required as decrement operand";
-            msg += "; has type '" + reporter.white(node.operand.expType.typename()) + "'";
+            msg += "; has type " + reporter.typename(node.operand.expType);
             reporter.error(node.operatorLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
@@ -1439,8 +1434,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         // 前缀和后缀自增或自减的操作数表达式 必须为整数类型、实浮点数类型或指针类型的可修改左值
         if (!node.operand.expType.isArithmetic() && !node.operand.expType.isPointer()) {
             String msg = "operand of " + (node.isIncrement ? "increment" : "decrement") +
-                         " operator must have arithmetic or pointer type; have '" +
-                         reporter.white(node.operand.expType.typename()) + "'";
+                         " operator must have arithmetic or pointer type; have " +
+                         reporter.typename(node.operand.expType);
             reporter.error(node.operatorLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
@@ -1448,7 +1443,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         if (node.operand.expType instanceof PointerType pt && !pt.referencedType().isObject()) {
             String msg = (node.isIncrement ? "increment" : "decrement") +
                          " of pointer to " + (pt.referencedType().isFunction() ? "a function" : "an incomplete") +
-                         " type '" + reporter.white(pt.referencedType().typename()) + "'";
+                         " type " + reporter.typename(pt.referencedType());
             reporter.error(node.operatorLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
@@ -1464,8 +1459,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         node.cond = checkExpressionAndDecay(node.cond);
         node.cond.expType = node.cond.expType.removeConst();
         if (!(node.cond.expType.isError()) && !node.cond.expType.isScalar()) {
-            String msg = "condition of if statement must have scalar type; have '" +
-                         reporter.white(node.cond.expType.typename()) + "'";
+            String msg = "condition of if statement must have scalar type; have " +
+                         reporter.typename(node.cond.expType);
             reporter.error(node.cond.wholeLoc, msg);
         }
         node.thenStmt.accept(this);
@@ -1492,8 +1487,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             node.expType = ErrorType.INSTANCE;
             return null;
         } else if (!node.cond.expType.isScalar()) {
-            String msg = "condition of conditional operator must have scalar type; have '" +
-                         reporter.white(node.cond.expType.typename()) + "'";
+            String msg = "condition of conditional operator must have scalar type; have " +
+                         reporter.typename(node.cond.expType);
             reporter.error(node.cond.wholeLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
@@ -1560,8 +1555,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
 
         // 其他情况非法
         String msg =
-            "invalid operands to conditional operator; have '" + reporter.white(thenExpType.typename()) +
-            "' and '" + reporter.white(elseExpType.typename()) + "'";
+            "invalid operands to conditional operator; have " + reporter.typename(thenExpType) +
+            " and " + reporter.typename(elseExpType) + "'";
         reporter.error(SourceLocation.concat(node.thenExp.wholeLoc, node.elseExp.wholeLoc), msg);
         node.expType = ErrorType.INSTANCE;
         return null;
@@ -1608,8 +1603,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         }
         if (!(node.cond.expType.isError()) && !node.cond.expType.isScalar()) {
             String msg = "condition of " + (node.isDoWhile ? "'do-while'" : "'while'") +
-                         " statement must have scalar type; have '" +
-                         reporter.white(node.cond.expType.typename()) + "'";
+                         " statement must have scalar type; have " + reporter.typename(node.cond.expType);
             reporter.error(node.cond.wholeLoc, msg);
         }
         return null;
@@ -1649,8 +1643,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             node.cond = checkExpressionAndDecay(node.cond);
             node.cond.expType = node.cond.expType.removeConst();
             if (!(node.cond.expType.isError()) && !node.cond.expType.isScalar()) {
-                String msg = "condition of for statement must have scalar type; have '" +
-                             reporter.white(node.cond.expType.typename()) + "'";
+                String msg = "condition of for statement must have scalar type; have " +
+                             reporter.typename(node.cond.expType);
                 reporter.error(node.cond.wholeLoc, msg);
             }
         }
@@ -1667,8 +1661,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         checkStatementLabel(node);
         node.exp = checkExpressionAndDecay(node.exp);
         if (!(node.exp.expType.isError()) && !node.exp.expType.isInteger()) {
-            String msg = "condition of switch statement must have integer type; have '" +
-                         reporter.white(node.exp.expType.typename()) + "'";
+            String msg = "condition of switch statement must have integer type; have " +
+                         reporter.typename(node.exp.expType);
             reporter.error(node.exp.wholeLoc, msg);
         }
         node.exp.expType = node.exp.expType.removeConst();
@@ -1693,8 +1687,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         if (!(node.func.expType instanceof PointerType pt && pt.referencedType() instanceof FunctionType funcType)) {
             // 不是函数类型
             String msg = "called object '" + reporter.white(reporter.byLocation(node.func.wholeLoc)) +
-                         "' is not a function or function pointer; have type '" +
-                         reporter.white(node.func.expType.typename()) + "'";
+                         "' is not a function or function pointer; have type " +
+                         reporter.typename(node.func.expType);
             reporter.error(node.func.wholeLoc, msg);
             if (node.func instanceof VariableNode variable) {
                 SymbolTable.Entry entry = symbolTable.get(variable.id.name);
@@ -1711,8 +1705,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         // 不能是除 void 外的不完整类型
         Type retType = funcType.returnType();
         if (!retType.isVoid() && !retType.isComplete()) {
-            String msg = "invalid function call which returns incomplete type '" +
-                         reporter.white(retType.typename()) + "'";
+            String msg = "invalid function call which returns incomplete type " + reporter.typename(retType);
             reporter.error(node.func.wholeLoc, msg);
             node.expType = ErrorType.INSTANCE;
             // 检查参数
@@ -1783,8 +1776,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                     "incompatible type for argument " + (i + 1) + " of '" + reporter.white(node.func.wholeLoc) + "'";
                 reporter.error(arg.wholeLoc, msg);
 
-                msg = "expected '" + reporter.white(paramType.typename()) +
-                      "' but argument is of type '" + reporter.white(arg.expType.typename()) + "'";
+                msg = "expected " + reporter.typename(paramType) + " but argument is of type " +
+                      reporter.typename(arg.expType);
 
                 // 仅信息打印
                 if (node.func instanceof VariableNode variable) {
@@ -1843,8 +1836,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         node.exp.expType = node.exp.expType.removeConst();
 
         if (!node.exp.expType.isScalar()) {
-            String msg = "cast from non-scalar '" + reporter.white(node.exp.expType.typename()) +
-                         "' type to scalar type is not allowed";
+            String msg = "cast from non-scalar " + reporter.typename(node.exp.expType) +
+                         " type to scalar type is not allowed";
             reporter.error(node.exp.wholeLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
@@ -1875,8 +1868,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         }
 
         if (error) {
-            String msg = "invalid cast from type '" + reporter.white(node.exp.expType.typename()) + "' to '" +
-                         reporter.white(targetType.typename()) + "'";
+            String msg = "invalid cast from type " + reporter.typename(node.exp.expType) + " to " +
+                         reporter.typename(targetType);
             reporter.error(node.exp.wholeLoc, msg);
             node.expType = ErrorType.INSTANCE;
         } else {
@@ -1893,8 +1886,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             return null;
         }
         if (!node.exp.expType.isFunction() && !isLvalueExpression(node.exp)) {
-            String msg = "lvalue or function designator required as address-of operand; has type '" +
-                         reporter.white(node.exp.expType.typename()) + "'";
+            String msg = "lvalue or function designator required as address-of operand; has type " +
+                         reporter.typename(node.exp.expType);
             reporter.error(node.operatorLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
@@ -1912,9 +1905,9 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         }
         node.exp.expType = node.exp.expType.removeConst();
 
-        if (!(node.exp.expType instanceof PointerType pointerType)) {
-            String msg = "operand of dereference must have pointer type; have '" +
-                         reporter.white(node.exp.expType.typename()) + "'";
+        if (!(node.exp.expType.unwrap() instanceof PointerType pointerType)) {
+            String msg = "operand of dereference must have pointer type; have " +
+                         reporter.typename(node.exp.expType);
             reporter.error(node.wholeLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
@@ -1953,9 +1946,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             node.lhs = convertTo(node.lhs, BasicType.LONG);
             ptr = rhsPt;
         } else {
-            String msg = "operands to subscript should have pointer to object type and integer type (have '" +
-                         reporter.white(lhsType.typename()) + "' and '" +
-                         reporter.white(rhsType.typename()) + "')";
+            String msg = "operands to subscript should have pointer to object type and integer type (have " +
+                         reporter.typename(lhsType) + " and " + reporter.typename(rhsType) + ")";
             reporter.error(node.operatorLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
@@ -1963,15 +1955,13 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
 
         Type referencedType = ptr.referencedType();
         if (!referencedType.isComplete()) {
-            String msg = "invalid use of pointer to an incomplete type '" + reporter.white(referencedType.typename()) +
-                         "'";
+            String msg = "invalid use of pointer to an incomplete type " + reporter.typename(referencedType);
             reporter.error(node.operatorLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
         }
         if (referencedType.isFunction()) {
-            String msg = "invalid use of pointer to function type '" + reporter.white(referencedType.typename()) +
-                         "'";
+            String msg = "invalid use of pointer to function type " + reporter.typename(referencedType);
             reporter.error(node.operatorLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
@@ -2003,8 +1993,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             return null;
         } else if (t instanceof FunctionType) {
             String msg = "invalid application of '" + reporter.white("sizeof") +
-                         "' to a function type '" +
-                         reporter.white(t.typename()) + "'";
+                         "' to " + errorType + " type " + reporter.typename(t);
             reporter.error(node.exp.wholeLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
@@ -2089,13 +2078,13 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
 
     private Type getMemberType(RecordType<?> t, String member, SourceLocation loc) {
         if (!t.isComplete()) {
-            String msg = "invalid use of incomplete type '" + reporter.white(t.typename()) + "'";
+            String msg = "invalid use of incomplete type " + reporter.typename(t);
             reporter.error(loc, msg);
             return ErrorType.INSTANCE;
         }
 
         if (!t.hasField(member)) {
-            String msg = "'" + reporter.white(t.typename()) + "' has no member named '" +
+            String msg = reporter.typename(t) + " has no member named '" +
                          reporter.white(member) + "'";
             reporter.error(loc, msg);
             return ErrorType.INSTANCE;
