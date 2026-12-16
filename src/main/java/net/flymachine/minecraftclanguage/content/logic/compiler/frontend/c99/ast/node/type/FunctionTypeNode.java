@@ -13,15 +13,27 @@ public final class FunctionTypeNode extends TypeNode {
     public TypeNode retType;
     public List<TypeNode> paramTypes;
     public List<IdentifierNode> params;
+    private final boolean variadic;
 
     public FunctionTypeNode(
         SourceLocation wholeLocation, TypeNode retType, List<TypeNode> paramTypes,
         List<IdentifierNode> params) {
+        this(wholeLocation, retType, paramTypes, params, false);
+    }
+
+    public FunctionTypeNode(
+        SourceLocation wholeLocation, TypeNode retType, List<TypeNode> paramTypes,
+        List<IdentifierNode> params, boolean variadic) {
 
         super(wholeLocation);
         this.retType = retType;
         this.paramTypes = paramTypes;
         this.params = params;
+        this.variadic = variadic;
+    }
+
+    public boolean isVariadic() {
+        return variadic;
     }
 
     @Override
@@ -31,7 +43,7 @@ public final class FunctionTypeNode extends TypeNode {
 
     @Override
     public FunctionType getType() {
-        return new FunctionType(retType.getType(), paramTypes.stream().map(TypeNode::getType).toList());
+        return new FunctionType(retType.getType(), paramTypes.stream().map(TypeNode::getType).toList(), variadic);
     }
 
     @Override
@@ -42,7 +54,8 @@ public final class FunctionTypeNode extends TypeNode {
     @Override
     public FunctionTypeNode unwrap() {
         return new FunctionTypeNode(
-            wholeLoc, retType.unwrap(), paramTypes.stream().map(TypeNode::unwrap).collect(Collectors.toList()), params);
+            wholeLoc, retType.unwrap(), paramTypes.stream().map(TypeNode::unwrap).collect(Collectors.toList()),
+            params, variadic);
     }
 
     @Override
@@ -50,6 +63,9 @@ public final class FunctionTypeNode extends TypeNode {
         String params = paramTypes.stream()
                                   .map(t -> t.format(""))
                                   .collect(Collectors.joining(", "));
+        if (variadic) {
+            params = params.isEmpty() ? "..." : params + ", ...";
+        }
         String newDecl = Type.wrapIfPointer(declarator) + "(" + params + ")";
         return retType.format(newDecl);
     }

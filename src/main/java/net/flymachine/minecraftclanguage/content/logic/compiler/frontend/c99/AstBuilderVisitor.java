@@ -537,7 +537,8 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
         List<IdentifierNode> parameters = new ArrayList<>();
 
         // parameterTypeList
-        // -> parameterList
+        // -> parameterList (Comma Ellipsis)?
+        // parameterList
         // -> parameterDeclaration (Comma parameterDeclaration)*
         var paramDeclList = ctx.parameterList().parameterDeclaration();
         for (C99Parser.ParameterDeclarationContext paramCtx : paramDeclList) {
@@ -601,8 +602,7 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
         SourceLocation funcTypeLoc = returnType.getWholeLocation() == null ?
             getSourceLocation(rightParen) :
             SourceLocation.concat(returnType.getWholeLocation(), getSourceLocation(rightParen));
-        return new FunctionTypeNode(funcTypeLoc, returnType, parameterTypes, parameters);
-
+        return new FunctionTypeNode(funcTypeLoc, returnType, parameterTypes, parameters, ctx.Ellipsis() != null);
     }
 
     @Override

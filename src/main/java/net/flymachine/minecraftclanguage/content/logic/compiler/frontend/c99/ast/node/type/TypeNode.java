@@ -35,7 +35,7 @@ public abstract class TypeNode extends AstNode {
             return new FunctionTypeNode(
                 null, fromType(ft.returnType()),
                 ft.parameterTypes().stream().map(TypeNode::fromType).toList(),
-                new ArrayList<>(Collections.nCopies(ft.parameterTypes().size(), null)));
+                new ArrayList<>(Collections.nCopies(ft.parameterTypes().size(), null)), ft.isVariadic());
         }
         if (type instanceof PointerType pt) {
             PointerTypeNode node = new PointerTypeNode(null, fromType(pt.referencedType()));

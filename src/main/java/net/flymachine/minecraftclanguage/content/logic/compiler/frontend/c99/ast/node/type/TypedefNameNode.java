@@ -76,7 +76,7 @@ public final class TypedefNameNode extends TypeNode {
                 parameterTypes.add(copyType(parameter, location));
             }
             copy = new FunctionTypeNode(location, copyType(function.retType, location), parameterTypes,
-                                        function.params);
+                                        function.params, function.isVariadic());
         } else if (original instanceof StructTypeNode structure) {
             var reference = new StructTypeNode(location, structure.tag, null);
             reference.resolve(structure.getType().info());
