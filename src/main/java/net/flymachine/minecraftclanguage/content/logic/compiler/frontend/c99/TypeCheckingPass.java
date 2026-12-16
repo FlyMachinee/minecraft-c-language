@@ -935,6 +935,10 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
 
         // 检查参数类型
         if (funcType.hasNoParameters()) {
+            if (funcType.isVariadic()) {
+                String msg = "ISO C requires a named argument before '" + reporter.white("...") + "' before C2X";
+                reporter.error(funcType.wholeLoc, msg);
+            }
             return;
         }
 
@@ -1745,10 +1749,11 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         }
 
         // 检查调用是否合法
-        if (node.args.size() > funcType.parameterCount()) {
+        int fixedParameterCount = funcType.parameterCount();
+        if (!funcType.isVariadic() && node.args.size() > fixedParameterCount) {
             // 参数过多
             String msg = "too many arguments to function '" + reporter.white(node.func.wholeLoc) +
-                         "' (" + funcType.parameterCount() + " expected)";
+                         "' (" + fixedParameterCount + " expected)";
             reporter.error(node.func.wholeLoc, msg);
             if (node.func instanceof VariableNode variable) {
                 SymbolTable.Entry entry = symbolTable.get(variable.id.name);
@@ -1760,10 +1765,10 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             node.args = node.args.stream().map(this::checkExpressionAndDecay).toList();
             return null;
         }
-        if (node.args.size() < funcType.parameterCount()) {
+        if (node.args.size() < fixedParameterCount) {
             // 参数不足
             String msg = "too few arguments to function '" + reporter.white(node.func.wholeLoc) +
-                         "' (" + funcType.parameterCount() + " expected)";
+                         "' (" + fixedParameterCount + " expected)";
             reporter.error(node.func.wholeLoc, msg);
             if (node.func instanceof VariableNode variable) {
                 SymbolTable.Entry entry = symbolTable.get(variable.id.name);
@@ -1776,8 +1781,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             return null;
         }
 
-        // 形参数量必须等于实参数量（除非使用省略号形参）
-        // 参数数量正确，检查类型
+        // 固定实参按形参类型转换，省略号对应的实参应用默认实参提升
         boolean noError = true;
         for (int i = 0; i < node.args.size(); i++) {
             ExpressionNode arg = node.args.get(i);
@@ -1789,6 +1793,18 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                 continue;
             }
             arg.expType = arg.expType.removeConst();
+
+            if (i >= fixedParameterCount) {
+                // 省略号对应的实参应用默认实参提升
+                if (!arg.expType.isComplete()) {
+                    String msg = "invalid use of incomplete type " + reporter.typename(arg.expType);
+                    reporter.error(arg.wholeLoc, msg);
+                    noError = false;
+                } else {
+                    node.args.set(i, defaultArgumentPromotion(arg));
+                }
+                continue;
+            }
 
             // 必须存在如同赋值的隐式转换，将对应实参的无限定类型转换为形参类型
             Type paramType = funcType.parameterTypes().get(i);
@@ -1830,6 +1846,15 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         }
         node.expType = noError ? funcType.returnType() : ErrorType.INSTANCE;
         return null;
+    }
+
+    private ExpressionNode defaultArgumentPromotion(ExpressionNode arg) {
+        if (!arg.expType.isCharacter() && !arg.expType.isEnum()) {
+            return arg;
+        }
+
+        // 字符类型的值均可由 int 表示，当前枚举的兼容整数类型也是 int
+        return convertTo(arg, BasicType.INT);
     }
 
     @Override
