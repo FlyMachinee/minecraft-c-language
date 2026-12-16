@@ -600,6 +600,32 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
     }
 
     @Override
+    public Void visit(VaStartNode node) {
+        node.ap.accept(this);
+        node.last.accept(this);
+        return null;
+    }
+
+    @Override
+    public Void visit(VaArgNode node) {
+        node.ap.accept(this);
+        visitTypeNode(node.argType);
+        return null;
+    }
+
+    @Override
+    public Void visit(VaCopyNode node) {
+        node.dst.accept(this);
+        node.src.accept(this);
+        return null;
+    }
+
+    @Override
+    public Void visit(VaEndNode node) {
+        return node.ap.accept(this);
+    }
+
+    @Override
     public Void visit(ConstantNode node) {
         return null;
     }
