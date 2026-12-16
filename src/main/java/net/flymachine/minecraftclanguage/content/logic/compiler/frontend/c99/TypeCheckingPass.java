@@ -598,7 +598,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             // 元素类型检查
             TypeNode elementType = at.elementType;
             // 不能是函数类型
-            if (elementType instanceof FunctionTypeNode) {
+            if (elementType.getType().isFunction()) {
                 String msg = "declaration of " + (id == null ? "type name" : "'" + reporter.white(id.name) + "'") +
                              " as array of functions";
                 reporter.error(id == null ? at.wholeLoc : id.wholeLoc, msg);
@@ -702,7 +702,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                 // 检查成员类型
                 checkType(fieldType, fieldName, false);
                 // 不能是函数类型
-                if (fieldType instanceof FunctionTypeNode) {
+                if (fieldType.getType().isFunction()) {
                     String msg = "field '" + reporter.white(fieldName.name) + "' declared as a function";
                     reporter.error(fieldName.wholeLoc, msg);
                 } else if (!fieldType.getType().isComplete()) {
@@ -1137,7 +1137,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         } else {
             // 有链接，可以暂时不完整
             // 但 void 除外（非标准，特别实现）
-            checkObjectType(typeNode, id, typeNode instanceof VoidTypeNode);
+            checkObjectType(typeNode, id, typeNode.getType().isVoid());
         }
         Type type = typeNode.getType();
 
@@ -1213,7 +1213,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
     private void panicConflictType(
         IdentifierNode id, TypeNode type, SymbolTable.Entry previous, boolean alreadyDefined) {
         String msg;
-        if (previous.type.isFunction() != type instanceof FunctionTypeNode) {
+        if (previous.type.isFunction() != type.getType().isFunction()) {
             msg = "'" + reporter.white(id.name) + "' redeclared as different kind of symbol";
         } else {
             msg = "conflicting types for '" + reporter.white(id.name) + "'; have '" +

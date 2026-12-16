@@ -306,7 +306,7 @@ public final class InitializerHelper {
                 sin.exp = typeChecker.checkExpressionAndDecay(sin.exp);
 
                 // 特例检查，若是聚合类型的初始化器，且类型兼容，则直接使用该聚合类型的初始化器来初始化
-                if ((subtype.isAggregate() || subtype.isUnion()) && !(sin.exp.expType instanceof ErrorType)) {
+                if ((subtype.isAggregate() || subtype.isUnion()) && !(sin.exp.expType.isError())) {
                     sin.exp.expType = sin.exp.expType.removeConst();
                     Type exprType = sin.exp.expType;
 
@@ -332,7 +332,7 @@ public final class InitializerHelper {
                 // 覆盖检查
                 checkOverwrite(cursor.fetch(full), sin, new MutableBoolean(false));
                 // 类型检查
-                if (!(sin.exp.expType instanceof ErrorType)) {
+                if (!sin.exp.expType.isError()) {
                     sin.exp.expType = sin.exp.expType.removeConst();
                     if (!typeChecker.validConvertAsIfByAssignment(sin.exp, subtype)) {
                         String msg = "incompatible types when initializing type '" +

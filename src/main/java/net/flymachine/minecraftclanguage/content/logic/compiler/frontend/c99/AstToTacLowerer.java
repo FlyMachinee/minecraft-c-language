@@ -231,7 +231,7 @@ public final class AstToTacLowerer implements
                 System.arraycopy(str.literal, 0, data, 0, Math.min(data.length, str.literal.length));
                 initInfo.appendByteArray(data, target, offset);
                 return;
-            } else if (t instanceof RecordType<?>) {
+            } else if (t.isRecord()) {
                 // 单结构体/联合体变量对结构体/联合体进行整体初始化
                 TacValue val = evalAndLvalueConvert(sin.exp);
                 initInfo.appendSingle(val, target, offset);
