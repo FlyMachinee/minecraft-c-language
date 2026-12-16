@@ -86,7 +86,7 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
 
     @Override
     public FunctionDefinitionNode visitFunctionDefinition(C99Parser.FunctionDefinitionContext ctx) {
-        TypeAndSpecifiers typeAndSpecifiers = parseDeclarationSpecifiers(ctx.declarationSpecifiers());
+        TypeAndSpecifiers typeAndSpecifiers = parseSpecifiers(ctx.declarationSpecifiers());
         TypeNode baseType = typeAndSpecifiers.t;
         boolean isBaseTypeError = baseType == null;
         if (isBaseTypeError) {
@@ -290,9 +290,6 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
         } else if (typeSpecCtx.enumSpecifier() != null) {
             TypeNode enumType = visitEnumSpecifier(typeSpecCtx.enumSpecifier());
             helper.appendOtherType(enumType);
-        } else if (typeSpecCtx.typedefName() != null) {
-            TypeNode typedefName = visitTypedefName(typeSpecCtx.typedefName());
-            helper.appendOtherType(typedefName);
         } else {
             String typeSpecifierText = typeSpecCtx.getText();
             helper.append(typeSpecifierText, specLoc);
@@ -308,43 +305,31 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
         return new ConstQualifierNode(SourceLocation.concat(current.wholeLoc, loc));
     }
 
-    private TypeAndSpecifiers parseDeclarationSpecifiers(C99Parser.DeclarationSpecifiersContext ctx) {
-        // declarationSpecifiers // rewrote
-        //     : declarationSpecifier+
-        //     ;
-        // declarationSpecifier // added
-        //     : storageClassSpecifier
-        //     | typeSpecifier
-        //     | typeQualifier
-        //     ;
+    private TypeAndSpecifiers parseSpecifiers(ParserRuleContext ctx) {
         boolean reportedMultipleStorageClasses = false;
-        StorageClassSpecifierNode storageClassNode = null;
+        StorageClassSpecifierNode storageClass = null;
+        TypeCombinationHelper types = new TypeCombinationHelper();
+        ConstQualifierNode qualifier = null;
 
-        // 类型翻译
-        TypeCombinationHelper helper = new TypeCombinationHelper();
-        ConstQualifierNode constQualifierNode = null;
-
-        for (var specifierCtx : ctx.declarationSpecifier()) {
-            if (specifierCtx.typeSpecifier() != null) {
-                processTypeSpecifier(specifierCtx.typeSpecifier(), helper);
-            } else if (specifierCtx.storageClassSpecifier() != null) {
-                if (storageClassNode == null) {
-                    StorageClassSpecifier storageClass =
-                        StorageClassSpecifier.fromString(specifierCtx.storageClassSpecifier().getText());
-                    storageClassNode = new StorageClassSpecifierNode(
-                        getSourceLocation(specifierCtx.storageClassSpecifier()), storageClass);
+        for (var child : ctx.children) {
+            if (child instanceof C99Parser.TypeSpecifierContext type) {
+                processTypeSpecifier(type, types);
+            } else if (child instanceof C99Parser.TypedefNameContext alias) {
+                types.appendOtherType(visitTypedefName(alias));
+            } else if (child instanceof C99Parser.TypeQualifierContext constant) {
+                qualifier = accumulateConstQualifier(qualifier, constant);
+            } else if (child instanceof C99Parser.StorageClassSpecifierContext storage) {
+                if (storageClass == null) {
+                    storageClass = new StorageClassSpecifierNode(
+                        getSourceLocation(storage), StorageClassSpecifier.fromString(storage.getText()));
                 } else if (!reportedMultipleStorageClasses) {
-                    String msg = "multiple storage classes in declaration specifiers";
-                    reporter.error(getSourceLocation(specifierCtx.storageClassSpecifier()), msg);
+                    reporter.error(getSourceLocation(storage), "multiple storage classes in declaration specifiers");
                     reportedMultipleStorageClasses = true;
                 }
-            } else if (specifierCtx.typeQualifier() != null) {
-                constQualifierNode = accumulateConstQualifier(constQualifierNode, specifierCtx.typeQualifier());
             }
         }
 
-        TypeNode finalTypeNode = helper.toTypeNode();
-        return new TypeAndSpecifiers(finalTypeNode, storageClassNode, constQualifierNode);
+        return new TypeAndSpecifiers(types.toTypeNode(), storageClass, qualifier);
     }
 
     @Override
@@ -370,7 +355,7 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
     @Override
     public MemberDeclarationNode visitStructDeclaration(C99Parser.StructDeclarationContext ctx) {
         // -> specifierQualifierList structDeclarator (Comma structDeclarator)* Semicolon
-        TypeAndSpecifiers spec = parseSpecifierQualifierList(ctx.specifierQualifierList());
+        TypeAndSpecifiers spec = parseSpecifiers(ctx.specifierQualifierList());
         TypeNode baseType = spec.t;
 
         boolean isBaseTypeError = baseType == null;
@@ -561,7 +546,7 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
             //    | declarationSpecifiers abstractDeclarator?
             //    ;
 
-            TypeAndSpecifiers paramTypeAndSpecifiers = parseDeclarationSpecifiers(paramCtx.declarationSpecifiers());
+            TypeAndSpecifiers paramTypeAndSpecifiers = parseSpecifiers(paramCtx.declarationSpecifiers());
             TypeNode paramBaseType = paramTypeAndSpecifiers.t;
             StorageClassSpecifierNode paramStorageClass = paramTypeAndSpecifiers.storageClass;
 
@@ -623,7 +608,7 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
     @Override
     public DeclarationNode visitDeclaration(C99Parser.DeclarationContext ctx) {
         // declaration -> declarationSpecifiers initDeclaratorList? Semicolon
-        TypeAndSpecifiers typeAndSpecifiers = parseDeclarationSpecifiers(ctx.declarationSpecifiers());
+        TypeAndSpecifiers typeAndSpecifiers = parseSpecifiers(ctx.declarationSpecifiers());
         TypeNode baseType = typeAndSpecifiers.t;
         boolean isBaseTypeError = baseType == null;
         if (isBaseTypeError) {
@@ -1109,7 +1094,7 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
 
     @Override
     public TypeNode visitTypeName(C99Parser.TypeNameContext ctx) {
-        TypeAndSpecifiers typeAndSpecifiers = parseSpecifierQualifierList(ctx.specifierQualifierList());
+        TypeAndSpecifiers typeAndSpecifiers = parseSpecifiers(ctx.specifierQualifierList());
         TypeNode finalTypeNode = typeAndSpecifiers.t();
         ConstQualifierNode constQualifierNode = typeAndSpecifiers.constQualifier();
 
@@ -1124,23 +1109,6 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
             finalTypeNode = parseFromAbstractDeclarator(finalTypeNode, ctx.abstractDeclarator());
         }
         return finalTypeNode;
-    }
-
-    private TypeAndSpecifiers parseSpecifierQualifierList(C99Parser.SpecifierQualifierListContext ctx) {
-        TypeCombinationHelper helper = new TypeCombinationHelper();
-        ConstQualifierNode constQualifierNode = null;
-
-        for (var specifierCtx : ctx.specifierQualifier()) {
-            if (specifierCtx.typeSpecifier() != null) {
-                processTypeSpecifier(specifierCtx.typeSpecifier(), helper);
-            } else if (specifierCtx.typeQualifier() != null) {
-                constQualifierNode = accumulateConstQualifier(
-                    constQualifierNode, specifierCtx.typeQualifier());
-            }
-        }
-
-        TypeNode finalTypeNode = helper.toTypeNode();
-        return new TypeAndSpecifiers(finalTypeNode, null, constQualifierNode);
     }
 
     @Override

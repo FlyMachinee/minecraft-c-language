@@ -66,8 +66,8 @@ unaryOperator
 
 // ISO 6.5.4, Cast Operators
 castExpression
-    : unaryExpression
-    | LeftParen typeName RightParen castExpression
+    : {isTypeName()}? LeftParen typeName RightParen castExpression
+    | unaryExpression
     ;
 
 // ISO 6.5.5, Multiplicative Operators
@@ -196,23 +196,18 @@ constantExpression
 
 // ISO 6.7, Declarations
 declaration
-    : declarationSpecifiers
-      { setCurrentDeclarationTypedef($ctx.declarationSpecifiers()); }
-      initDeclaratorList? Semicolon
+    : specs=declarationSpecifiers initDeclaratorList[isTypedefDeclaration($specs.ctx)]? Semicolon
     ;
-declarationSpecifiers // rewrote
-    : declarationSpecifier+
+declarationSpecifiers
+    : (storageClassSpecifier | typeQualifier)*
+      (typedefName (storageClassSpecifier | typeQualifier)*
+      | typeSpecifier (storageClassSpecifier | typeQualifier | typeSpecifier)*)
     ;
-declarationSpecifier // added
-    : storageClassSpecifier
-    | { isDeclarationSpecifier() }? typeSpecifier
-    | typeQualifier
+initDeclaratorList[boolean typedefDeclaration]
+    : initDeclarator[$typedefDeclaration] (Comma initDeclarator[$typedefDeclaration])*
     ;
-initDeclaratorList
-    : initDeclarator (Comma initDeclarator)*
-    ;
-initDeclarator
-    : declarator { registerInitDeclarator($ctx.declarator()); } (Assign initializer)?
+initDeclarator[boolean typedefDeclaration]
+    : d=declarator { declareDeclarator($d.ctx, $typedefDeclaration); } (Assign initializer)?
     ;
 
 // ISO 6.7.1, Storage-Class Specifiers
@@ -233,7 +228,6 @@ typeSpecifier
     | Unsigned
     | structOrUnionSpecifier
     | enumSpecifier
-    | typedefName
     ;
 
 // ISO 6.7.2.1, Structure And Union Specifiers
@@ -251,12 +245,8 @@ structDeclaration
 structDeclarator
     : declarator
     ;
-specifierQualifierList // rewrote
-    : specifierQualifier+
-    ;
-specifierQualifier // added
-    : { isDeclarationSpecifier() }? typeSpecifier
-    | typeQualifier
+specifierQualifierList
+    : typeQualifier* (typedefName typeQualifier* | typeSpecifier (typeQualifier | typeSpecifier)*)
     ;
 
 // ISO 6.7.2.2, Enumeration Specifiers
@@ -268,7 +258,7 @@ enumeratorList
     : enumerator (Comma enumerator)*
     ;
 enumerator
-    : Identifier (Assign constantExpression)? { registerEnumerator($ctx.Identifier()); }
+    : Identifier (Assign constantExpression)? { declareEnumerator($ctx.Identifier()); }
     ;
 
 // ISO 6.7.3, Type Qualifiers
@@ -283,21 +273,22 @@ declarator
 directDeclarator
     : Identifier
     | LeftParen declarator RightParen
-    | directDeclarator LeftParen { enterParameterScope(); } parameterTypeList RightParen { exitParameterScope(); }
+    | directDeclarator LeftParen parameterTypeList RightParen
     | directDeclarator LeftBracket typeQualifier* constantExpression? RightBracket
     ;
 pointer
     : Star typeQualifier* pointer?
     ;
-parameterTypeList
+parameterTypeList returns [java.util.Map<String, NameKind> bindings]
+@init { enterScope(); }
     : parameterList
     ;
+finally { $ctx.bindings = popScope(); }
 parameterList
     : parameterDeclaration (Comma parameterDeclaration)*
     ;
 parameterDeclaration
-    : declarationSpecifiers declarator { registerParameter($ctx.declarator()); }
-    | declarationSpecifiers abstractDeclarator?
+    : declarationSpecifiers (abstractDeclarator | d=declarator { declareDeclarator($d.ctx, false); })?
     ;
 
 // ISO 6.7.6, Type Names
@@ -310,7 +301,7 @@ abstractDeclarator
     ;
 directAbstractDeclarator
     : LeftParen abstractDeclarator RightParen
-    | LeftParen parameterTypeList RightParen
+    | { startsParameterTypeList() }? LeftParen parameterTypeList RightParen
     | directAbstractDeclarator LeftParen parameterTypeList RightParen
     | LeftBracket constantExpression? RightBracket
     | directAbstractDeclarator LeftBracket constantExpression? RightBracket
@@ -340,7 +331,7 @@ designator
 // ISO 6.8, Statements and Blocks
 statement
     : labeledStatement
-    | compoundStatement
+    | compoundStatement[true]
     | expressionStatement
     | selectionStatement
     | iterationStatement
@@ -355,9 +346,11 @@ labeledStatement
     ;
 
 // ISO 6.8.2, Compound Statements
-compoundStatement
-    : LeftBrace { enterBlockScope(); } blockItemList? RightBrace { exitBlockScope(); }
+compoundStatement[boolean nestedScope]
+@init { if ($nestedScope) enterScope(); }
+    : LeftBrace blockItemList? RightBrace
     ;
+finally { if ($nestedScope) exitScope(); }
 blockItemList:
     blockItem+
     ;
@@ -373,30 +366,30 @@ expressionStatement
 
 // ISO 6.8.4, Selection Statements
 selectionStatement
-    : If LeftParen { enterBlockScope(); } expression RightParen
-      { enterBlockScope(); } statement { exitBlockScope(); }
-      (Else { enterBlockScope(); } statement { exitBlockScope(); })?
-      { exitBlockScope(); }
-    | Switch LeftParen { enterBlockScope(); } expression RightParen
-      { enterBlockScope(); } statement { exitBlockScope(); }
-      { exitBlockScope(); }
+    : If LeftParen { enterScope(); } expression RightParen
+      { enterScope(); } statement { exitScope(); }
+      (Else { enterScope(); } statement { exitScope(); })?
+      { exitScope(); }
+    | Switch LeftParen { enterScope(); } expression RightParen
+      { enterScope(); } statement { exitScope(); }
+      { exitScope(); }
     ;
 
 // ISO 6.8.5, Iteration Statements
 iterationStatement
-    : While LeftParen { enterBlockScope(); } expression RightParen
-      { enterBlockScope(); } statement { exitBlockScope(); }
-      { exitBlockScope(); }
-    | Do { enterBlockScope(); } statement { exitBlockScope(); } While LeftParen
-      { enterBlockScope(); } expression RightParen Semicolon { exitBlockScope(); }
+    : While LeftParen { enterScope(); } expression RightParen
+      { enterScope(); } statement { exitScope(); }
+      { exitScope(); }
+    | Do { enterScope(); } statement { exitScope(); } While LeftParen
+      { enterScope(); } expression RightParen Semicolon { exitScope(); }
     | For LeftParen
-      { enterBlockScope(); }
+      { enterScope(); }
       init=expression? Semicolon cond=expression? Semicolon step=expression? RightParen statement
-      { exitBlockScope(); }
+      { exitScope(); }
     | For LeftParen
-      { enterBlockScope(); }
+      { enterScope(); }
       declaration cond=expression? Semicolon step=expression? RightParen statement
-      { exitBlockScope(); }
+      { exitScope(); }
     ;
 
 // ISO 6.8.6, Jump Statements
@@ -418,10 +411,9 @@ externalDeclaration
 
 // ISO 6.9.1, Function Definitions
 functionDefinition
-    : declarationSpecifiers
-      { enterFunctionScope(); }
-      declarator
-      { registerFunctionName($ctx.declarator()); }
-      compoundStatement
-      { exitFunctionScope(); }
+locals [boolean declaratorNoError]
+    : declarationSpecifiers d=declarator
+      { enterFunctionBody($d.ctx); $declaratorNoError = true; }
+      compoundStatement[false]
     ;
+finally { if ($ctx.declaratorNoError) exitScope(); }
