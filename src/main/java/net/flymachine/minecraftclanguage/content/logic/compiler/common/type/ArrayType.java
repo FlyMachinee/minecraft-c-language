@@ -61,9 +61,14 @@ public final class ArrayType extends Type {
         return size.value() == 0 || o.size.value() == 0 || size.value() == o.size.value();
     }
 
+    private ArrayType unwrapCache;
+
     @Override
     public ArrayType unwrap() {
-        return new ArrayType(elementType.unwrap(), size);
+        if (unwrapCache == null) {
+            unwrapCache = new ArrayType(elementType.unwrap(), size);
+        }
+        return unwrapCache;
     }
 
     @Override

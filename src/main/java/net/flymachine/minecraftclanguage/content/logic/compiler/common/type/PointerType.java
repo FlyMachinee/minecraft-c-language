@@ -50,9 +50,14 @@ public final class PointerType extends Type {
         return referencedType.isCompatible(o.referencedType) && this.isConst == o.isConst;
     }
 
+    private PointerType unwrapCache;
+
     @Override
     public PointerType unwrap() {
-        return new PointerType(referencedType.unwrap(), this.isConst());
+        if (unwrapCache == null) {
+            unwrapCache = new PointerType(referencedType.unwrap(), this.isConst());
+        }
+        return unwrapCache;
     }
 
     @Override

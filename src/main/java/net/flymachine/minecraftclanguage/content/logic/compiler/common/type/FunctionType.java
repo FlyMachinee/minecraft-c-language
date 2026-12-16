@@ -76,9 +76,14 @@ public final class FunctionType extends Type {
         return true;
     }
 
+    private FunctionType unwrapCache;
+
     @Override
     public FunctionType unwrap() {
-        return new FunctionType(returnType.unwrap(), parameterTypes.stream().map(Type::unwrap).toList());
+        if (unwrapCache == null) {
+            unwrapCache = new FunctionType(returnType.unwrap(), parameterTypes.stream().map(Type::unwrap).toList());
+        }
+        return unwrapCache;
     }
 
     @Override
