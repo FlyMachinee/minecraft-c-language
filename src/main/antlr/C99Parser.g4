@@ -281,7 +281,7 @@ pointer
     ;
 parameterTypeList returns [java.util.Map<String, NameKind> bindings]
 @init { enterScope(); }
-    : parameterList
+    : parameterList (Comma Ellipsis)?
     ;
 finally { $ctx.bindings = popScope(); }
 parameterList

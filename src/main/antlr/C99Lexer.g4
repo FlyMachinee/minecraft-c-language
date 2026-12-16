@@ -142,6 +142,7 @@ Equal: '==';
 NotEqual: '!=';
 Arrow: '->';
 Dot: '.';
+Ellipsis: '...';
 
 // Parentheses
 
