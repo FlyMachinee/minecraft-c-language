@@ -86,6 +86,7 @@ public final class CallingConvention {
     }
 
     private static FlatInfo flatten(Type type) {
+        type = type.unwrap();
         if (type.isDouble()) {
             return new FlatInfo(1, 0, true);
         }
@@ -121,6 +122,7 @@ public final class CallingConvention {
     }
 
     private static Placement allocateParam(Type t, State s) {
+        t = t.unwrap();
         if (t.isScalar()) {
             return allocateScalar(t.toAsmType(), s);
         }

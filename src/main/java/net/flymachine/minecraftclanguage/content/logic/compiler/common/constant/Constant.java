@@ -41,6 +41,7 @@ public sealed interface Constant permits ConstantDouble, IntegerConstant, Pointe
     PointerConstant toPointer(Type referencedType);
 
     default Constant castTo(Type type) {
+        type = type.unwrap();
         if (type instanceof BasicType bt) {
             return switch (bt.primitive()) {
                 case INT -> toInt();

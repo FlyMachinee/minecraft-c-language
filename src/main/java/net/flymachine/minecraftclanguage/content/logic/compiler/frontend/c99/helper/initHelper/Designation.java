@@ -16,6 +16,7 @@ record Designation(List<Designator> designators) {
     }
 
     private static List<Designator> buildDesignator(Type type) {
+        type = type.unwrap();
         if (!type.isAggregate() && !type.isUnion()) {
             return new ArrayList<>();
         } else {

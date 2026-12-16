@@ -5,7 +5,6 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.common.Assignmen
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.StorageClassSpecifier;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.UnaryOperator;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.constant.Constant;
-import net.flymachine.minecraftclanguage.content.logic.compiler.common.constant.ConstantLong;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.constant.ConstantUnsignedLong;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.record.Field;
@@ -68,7 +67,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             }
 
             if (staticAttr.defType instanceof SymbolTable.Entry.StaticAttr.Tentative && staticAttr.global) {
-                if (entry.type instanceof ArrayType arrayType && arrayType.size().isZero()) {
+                if (entry.type.unwrap() instanceof ArrayType arrayType && arrayType.size().isZero()) {
                     // 处理未知长度数组
                     entry.type = arrayType.withSize(ConstantUnsignedLong.ONE);
                     String msg = "array '" + reporter.white(entry.id.name) + "' assumed to have one element";
@@ -86,18 +85,26 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
     @Override
     public Void visit(FunctionDefinitionNode node) {
         if (!(node.funcType instanceof FunctionTypeNode funcType)) {
-            // 不是函数类型
-            String msg = "name declared in a function definition shall have a function type; have '" +
-                         reporter.white(node.funcType.typename()) + "'";
-            reporter.error(node.id.wholeLoc, msg);
-        } else {
-            visitFunctionDeclaration(node.id, funcType, node.storageClass, true);
+            reporter.error(node.id.wholeLoc, "function definition requires a function declarator");
+            return null;
         }
+        visitFunctionDeclaration(node.id, funcType, node.storageClass, true);
+
         // 检查函数体
         functionContext = node;
         visit(node.body);
         functionContext = null;
         return null;
+    }
+
+    /**
+     * 跟随 typedef 引用，保留声明中实际的类型节点，供类型检查写回
+     */
+    private static TypeNode underlyingTypeNode(TypeNode type) {
+        while (type instanceof TypedefNameNode alias) {
+            type = alias.underlyingType();
+        }
+        return type;
     }
 
     private void checkStatementLabel(StatementNode statement) {
@@ -125,7 +132,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         // int (**foo(int))[26];
         // int (**foo(int))[] { ... } 类型为 int (**(int))[26]
         Type ft = symbolTable.get(functionContext.id.name).type;
-        if (!(ft instanceof FunctionType funcType)) {
+        if (!(ft.unwrap() instanceof FunctionType funcType)) {
             // 函数定义的类型不是函数类型，先前已报错
             if (node.exp != null) {
                 node.exp = checkExpressionAndDecay(node.exp);
@@ -214,21 +221,23 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
     public ExpressionNode checkExpressionAndDecay(ExpressionNode exp) {
         checkExpression(exp);
 
-        if (exp.expType instanceof ArrayType at) {
+        Type t = exp.expType.unwrap();
+
+        if (t instanceof ArrayType at) {
             // 数组类型衰减为指针类型
             AddressOfNode addrExp = new AddressOfNode(null, exp);
             addrExp.expType = new PointerType(at.elementType());
             return addrExp;
         }
 
-        if (exp.expType instanceof FunctionType ft) {
+        if (t instanceof FunctionType ft) {
             // 函数类型衰减为指针类型
             AddressOfNode addrExp = new AddressOfNode(null, exp);
             addrExp.expType = new PointerType(ft);
             return addrExp;
         }
 
-        if (exp.expType instanceof RecordType<?> rt) {
+        if (t instanceof RecordType<?> rt) {
             if (!rt.isComplete()) {
                 String kind = rt.isStruct() ? "struct" : "union";
                 String msg = "invalid use of incomplete " + kind + " type " + reporter.typename(exp.expType);
@@ -352,10 +361,10 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                 }
                 // 一个是指向完整对象的指针类型，另一个拥有整数类型
                 PointerType ptr;
-                if (lhsType instanceof PointerType lhsPt && rhsType.isInteger()) {
+                if (lhsType.unwrap() instanceof PointerType lhsPt && rhsType.isInteger()) {
                     node.rhs = convertTo(node.rhs, BasicType.LONG);
                     ptr = lhsPt;
-                } else if (lhsType.isInteger() && rhsType instanceof PointerType rhsPt) {
+                } else if (lhsType.isInteger() && rhsType.unwrap() instanceof PointerType rhsPt) {
                     node.lhs = convertTo(node.lhs, BasicType.LONG);
                     ptr = rhsPt;
                 } else {
@@ -410,12 +419,12 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                 };
 
                 // lhs 拥有指向完整对象的指针类型，rhs 拥有整数类型
-                if (lhsType instanceof PointerType lhsPt && rhsType.isInteger()) {
+                if (lhsType.unwrap() instanceof PointerType lhsPt && rhsType.isInteger()) {
                     node.rhs = convertTo(node.rhs, BasicType.LONG);
                     yield check.apply(lhsPt) ? lhsPt : ErrorType.INSTANCE;
                 }
                 // 都是指向拥有兼容类型的完整对象指针，忽略限定符
-                if (lhsType instanceof PointerType lhsPt && rhsType instanceof PointerType rhsPt) {
+                if (lhsType.unwrap() instanceof PointerType lhsPt && rhsType.unwrap() instanceof PointerType rhsPt) {
                     if (lhsPt.referencedType().removeQualifiers()
                              .isCompatible(rhsPt.referencedType().removeQualifiers())) {
                         yield check.apply(lhsPt) && check.apply(rhsPt) ? BasicType.LONG : ErrorType.INSTANCE;
@@ -495,7 +504,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                     yield BasicType.INT;
                 }
                 // 若 lhs 和 rhs 是指针类型的表达式
-                if (lhsType instanceof PointerType lhsPt && rhsType instanceof PointerType rhsPt) {
+                if (lhsType.unwrap() instanceof PointerType lhsPt && rhsType.unwrap() instanceof PointerType rhsPt) {
                     Type lhsPointee = lhsPt.referencedType().removeQualifiers();
                     Type rhsPointee = rhsPt.referencedType().removeQualifiers();
                     // 要么都指向忽略限定的兼容对象类型
@@ -521,7 +530,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                         commonType = rhsType;
                     } else if (isNullPointerConstant(node.rhs)) {
                         commonType = lhsType;
-                    } else if (lhsType instanceof PointerType lhsPt && rhsType instanceof PointerType rhsPt) {
+                    } else if (lhsType.unwrap() instanceof PointerType lhsPt &&
+                               rhsType.unwrap() instanceof PointerType rhsPt) {
                         Type lhsPointee = lhsPt.referencedType().removeQualifiers();
                         Type rhsPointee = rhsPt.referencedType().removeQualifiers();
                         // 一个指向对象或不完整类型（即非函数）的指针，另一个指向（可有限定的）void
@@ -585,13 +595,11 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
     private void checkObjectType(TypeNode t, @Nullable IdentifierNode id, boolean requireCompleteItself) {
         // 先检查子类型
 
-        // 指针类型，检查其指向的类型，但不要求其完整
         if (t instanceof PointerTypeNode pt) {
+            // 指针类型，检查其指向的类型，但不要求其完整
             checkType(pt.referencedType, null, false);
-        }
-
-        // 数组类型
-        if (t instanceof ArrayTypeNode at) {
+        } else if (t instanceof ArrayTypeNode at) {
+            // 数组类型
             // 递归检查
             checkType(at.elementType, null, false);
 
@@ -636,20 +644,15 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                 }
                 reporter.clearSuppressDiagnostics();
             }
-        }
-
-        if (t instanceof RecordTypeNode<?> rt) {
+        } else if (t instanceof RecordTypeNode<?> rt) {
             checkStructOrUnionType(rt);
-        }
-
-        if (t instanceof EnumTypeNode et) {
+        } else if (t instanceof EnumTypeNode et) {
             checkEnumType(et);
         }
 
         // 检查自身类型是否完整
         if (requireCompleteItself && !t.getType().isComplete()) {
             // 不完整类型
-            String typename = t.typename();
             if (id == null) {
                 String msg = "storage size of object isn't known; have type " + reporter.typename(t);
                 reporter.error(t.wholeLoc, msg);
@@ -779,7 +782,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
     }
 
     private void checkType(TypeNode t, @Nullable IdentifierNode id, boolean requireCompleteItself) {
-        if (t instanceof FunctionTypeNode ft) {
+        if (underlyingTypeNode(t) instanceof FunctionTypeNode ft) {
             checkFunctionType(ft, id, false);
         } else {
             checkObjectType(t, id, requireCompleteItself);
@@ -793,9 +796,16 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             checkType(node.baseType, null, false);
             return null;
         }
+        if (node.storageClass != null && node.storageClass.storageClass == StorageClassSpecifier.TYPEDEF) {
+            // typedef 声明
+            for (InitDeclaratorNode decl : node.initDeclarators) {
+                checkType(decl.finalType, decl.id, false);
+            }
+            return null;
+        }
 
         for (InitDeclaratorNode initDecl : node.initDeclarators) {
-            if (initDecl.finalType instanceof FunctionTypeNode funcType) {
+            if (underlyingTypeNode(initDecl.finalType) instanceof FunctionTypeNode funcType) {
                 // 函数声明
                 visitFunctionDeclaration(initDecl.id, funcType, node.storageClass, false);
 
@@ -806,7 +816,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                     reporter.error(initDecl.init.getWholeLocation(), msg);
                     initDecl.init.accept(this);
                 }
-                return null;
+                continue;
             }
 
             // 变量声明
@@ -895,7 +905,9 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
 
         // 检查返回类型
         TypeNode retType = funcType.retType;
-        if (retType instanceof FunctionTypeNode || retType instanceof ArrayTypeNode) {
+        Type returnType = retType.getType();
+
+        if (returnType.isFunction() || returnType.isArray()) {
             // 返回值类型不合法
             if (id == null) {
                 String msg = "function has invalid return type " + reporter.typename(retType);
@@ -905,7 +917,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                              reporter.typename(retType);
                 reporter.error(id.wholeLoc, msg);
             }
-        } else if (isDefinition && !(retType instanceof VoidTypeNode) && !retType.getType().isComplete()) {
+        } else if (isDefinition && !returnType.isVoid() && !returnType.isComplete()) {
             // 若函数声明不是定义，则返回类型可以不完整
             // 返回值类型不完整
             if (id == null) {
@@ -925,28 +937,42 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         if (funcType.hasNoParameters()) {
             return;
         }
+
+        var adjustedTypes = new ArrayList<TypeNode>(funcType.paramTypes.size());
+        Map<String, SymbolTable.Entry> trash = new HashMap<>();
         for (int i = 0; i < funcType.paramTypes.size(); i++) {
             TypeNode paramType = funcType.paramTypes.get(i);
             IdentifierNode param = funcType.params.get(i);
 
             // 形参类型衰减
-            if (paramType instanceof ArrayTypeNode at) {
-                // 任何数组类型的形参都被调整到对应的指针类型，若数组声明符的方括号内有限定符，则它具有限定
-                paramType = new PointerTypeNode(at.wholeLoc, at.elementType);
-                if (at.containsConst()) {
-                    paramType.constQualifier = new ConstQualifierNode(at.constLoc);
-                    at.constLoc = null;
+            TypeNode underlyingParamType = underlyingTypeNode(paramType);
+            if (underlyingParamType instanceof ArrayTypeNode array) {
+                // 外层方括号内的限定符属于调整后的指针
+                SourceLocation pointerConst = array.constLoc;
+                array.constLoc = null;
+                checkObjectType(array, param, false);
+
+                TypeNode elementType = array.elementType;
+                // 数组 typedef 上的 const 修饰元素
+                // 保留原来的元素类型节点，避免修改共享别名
+                TypeNode qualifiedArray = paramType;
+                while (qualifiedArray.constQualifier == null && qualifiedArray instanceof TypedefNameNode alias) {
+                    qualifiedArray = alias.underlyingType();
                 }
-                funcType.paramTypes.set(i, paramType);
-                checkType(at, param, false);
-            } else if (paramType instanceof FunctionTypeNode ft) {
-                // 任何函数类型的形参都被调整到对应的指针类型
-                paramType = new PointerTypeNode(ft.wholeLoc, ft);
-                funcType.paramTypes.set(i, paramType);
+                if (qualifiedArray.constQualifier != null) {
+                    elementType = TypeNode.fromType(elementType.getType().addConst());
+                }
+
+                paramType = new PointerTypeNode(paramType.wholeLoc, elementType);
+                if (pointerConst != null) {
+                    paramType.constQualifier = new ConstQualifierNode(pointerConst);
+                }
+            } else if (underlyingParamType instanceof FunctionTypeNode ft) {
                 checkFunctionType(ft, param, false);
+                paramType = new PointerTypeNode(paramType.wholeLoc, paramType);
             } else {
                 // 函数定义中，要求类型为完整类型
-                if (paramType instanceof VoidTypeNode || isDefinition && !paramType.getType().isComplete()) {
+                if (underlyingParamType instanceof VoidTypeNode || isDefinition && !paramType.getType().isComplete()) {
                     // 不完整类型
                     if (param != null) {
                         // 可能被重命名，通过 location 获取
@@ -964,27 +990,29 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                 // 递归检查
                 checkType(paramType, param, false);
             }
-        }
 
-        if (isDefinition) {
-            defineFunctionParameters(funcType);
+            adjustedTypes.add(paramType);
+            if (param != null) {
+                // 具名参数定义至符号表
+                if (!isDefinition) {
+                    // 但对于函数声明，需要将定义的参数保存起来，后续将删除
+                    trash.put(param.name, symbolTable.get(param.name));
+                }
+                symbolTable.put(param.name,
+                                new SymbolTable.Entry(param, paramType, paramType.getType(),
+                                                      new SymbolTable.Entry.AutoAttr()));
+            }
         }
-    }
+        funcType.paramTypes = adjustedTypes;
 
-    /**
-     * 将函数形参定义在作用域中
-     *
-     * @param funcTypeNode 函数类型节点
-     */
-    private void defineFunctionParameters(FunctionTypeNode funcTypeNode) {
-        for (int i = 0; i < funcTypeNode.paramTypes.size(); i++) {
-            IdentifierNode paramId = funcTypeNode.params.get(i);
-            Type paramType = funcTypeNode.paramTypes.get(i).getType();
-            symbolTable.put(
-                paramId.name,
-                new SymbolTable.Entry(paramId, funcTypeNode.paramTypes.get(i), paramType,
-                                      new SymbolTable.Entry.AutoAttr()));
-        }
+        // 在符号表中删除先前为函数声明写入的临时条目
+        trash.forEach((name, previous) -> {
+            if (previous == null) {
+                symbolTable.remove(name);
+            } else {
+                symbolTable.put(name, previous);
+            }
+        });
     }
 
     public void visitFileScopeVariableDeclaration(StorageClassSpecifierNode storageClass, InitDeclaratorNode initDecl) {
@@ -1001,33 +1029,22 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                 // 来自其他编译单元，外部定义，未定义
                 defType = SymbolTable.Entry.StaticAttr.NoDefinition.INSTANCE;
                 // 可要求不完整，但 void 除外（非标准，特别实现）
-                checkObjectType(typeNode, id, typeNode instanceof VoidTypeNode);
+                checkObjectType(typeNode, id, typeNode.getType().isVoid());
             } else {
                 // 本编译单元内定义，试探性定义
                 defType = SymbolTable.Entry.StaticAttr.Tentative.INSTANCE;
                 // 若为试探性定义+内部链接，要求必须完整 (ISO C99 6.9.2.3)
                 // 同样，void 除外（非标准，特别实现）
                 boolean requireComplete =
-                    typeNode instanceof VoidTypeNode ||
+                    typeNode.getType().isVoid() ||
                     storageClass != null && storageClass.storageClass.equals(StorageClassSpecifier.STATIC);
                 checkObjectType(typeNode, id, requireComplete);
             }
             type = typeNode.getType();
         } else {
             // 对于数组类型，可能需要通过其初始化器确定其第一维的大小
-            if (typeNode instanceof ArrayTypeNode atn) {
-                if (atn.size == null) {
-                    reporter.suppressDiagnostics();
-                    checkObjectType(atn, id, false);
-                    reporter.clearSuppressDiagnostics();
+            typeNode = completeArrayFromInitializer(initDecl);
 
-                    // 更新类型节点的第一维大小
-                    long size = initializerHelper.determineArraySize(atn.getType(), initDecl.init);
-                    if (size != 0) {
-                        atn.size = new ConstantNode(null, new ConstantLong(size));
-                    }
-                }
-            }
             // 有初始化器，为定义，要求类型必须完整
             checkObjectType(typeNode, id, true);
             type = typeNode.getType();
@@ -1115,19 +1132,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
 
         if (storageClass == null || !storageClass.storageClass.equals(StorageClassSpecifier.EXTERN)) {
             // 对于数组类型，可能需要通过其初始化器确定其第一维的大小
-            if (typeNode instanceof ArrayTypeNode atn) {
-                if (atn.size == null) {
-                    reporter.suppressDiagnostics();
-                    checkObjectType(atn, id, false);
-                    reporter.clearSuppressDiagnostics();
+            typeNode = completeArrayFromInitializer(initDecl);
 
-                    // 更新类型节点的第一维大小
-                    long size = initializerHelper.determineArraySize(atn.getType(), initDecl.init);
-                    if (size != 0) {
-                        atn.size = new ConstantNode(null, new ConstantLong(size));
-                    }
-                }
-            }
             // 检查类型，无链接从而要求完整
             checkObjectType(typeNode, id, true);
         } else {
@@ -1206,6 +1212,31 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         symbolTable.put(id.name, new SymbolTable.Entry(id, typeNode, type, attr));
     }
 
+    private TypeNode completeArrayFromInitializer(InitDeclaratorNode declaration) {
+        TypeNode declaredType = declaration.finalType;
+        if (declaration.init == null || !(declaredType.unwrap() instanceof ArrayTypeNode atn) || atn.size != null) {
+            return declaredType;
+        }
+
+        reporter.suppressDiagnostics();
+        try {
+            checkObjectType(atn, declaration.id, false);
+        } finally {
+            reporter.clearSuppressDiagnostics();
+        }
+        long newSize = initializerHelper.determineArraySize(atn.getType(), declaration.init);
+        if (newSize <= 0) {
+            return declaredType;
+        }
+
+        ConstantNode size = new ConstantNode(null, new ConstantUnsignedLong(newSize));
+        // 创建新类型，避免影响类型别名本身
+        ArrayTypeNode completed = new ArrayTypeNode(atn.wholeLoc, atn.elementType, size, atn.constLoc);
+        completed.constQualifier = atn.constQualifier;
+        declaration.finalType = completed;
+        return completed;
+    }
+
     private void panicConflictType(
         IdentifierNode id, TypeNode type, SymbolTable.Entry previous, boolean alreadyDefined) {
         String msg;
@@ -1257,7 +1288,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         if (lhsType.isArithmetic() && rhs.expType.isArithmetic()) {
             return true;
         }
-        if (lhsType instanceof PointerType lhsPtrType && rhs.expType instanceof PointerType rhsPtrType) {
+        if (lhsType.unwrap() instanceof PointerType lhsPtrType &&
+            rhs.expType.unwrap() instanceof PointerType rhsPtrType) {
             Type lhsPointee = lhsPtrType.referencedType();
             Type rhsPointee = rhsPtrType.referencedType();
 
@@ -1311,7 +1343,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             return true;
         }
         // 对指向非函数指针运用间接使用（一元 *）运算符的结果
-        if (exp instanceof DereferenceNode deref && deref.exp.expType instanceof PointerType pt
+        if (exp instanceof DereferenceNode deref && deref.exp.expType.unwrap() instanceof PointerType pt
             && !pt.referencedType().isFunction()) {
             return true;
         }
@@ -1337,7 +1369,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             return false;
         }
         // 而且若它是结构体/联合体，则递归地没有任何成员为 const 限定
-        if (exp.expType instanceof RecordType<?> rt) {
+        if (exp.expType.unwrap() instanceof RecordType<?> rt) {
             return rt.modifiable();
         }
         return true;
@@ -1440,7 +1472,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             node.expType = ErrorType.INSTANCE;
             return null;
         }
-        if (node.operand.expType instanceof PointerType pt && !pt.referencedType().isObject()) {
+        if (node.operand.expType.unwrap() instanceof PointerType pt && !pt.referencedType().isObject()) {
             String msg = (node.isIncrement ? "increment" : "decrement") +
                          " of pointer to " + (pt.referencedType().isFunction() ? "a function" : "an incomplete") +
                          " type " + reporter.typename(pt.referencedType());
@@ -1509,7 +1541,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             return null;
         }
         // 两个相同结构体或联合体类型的表达式
-        if (thenExpType instanceof RecordType<?> thenRecord) {
+        if (thenExpType.unwrap() instanceof RecordType<?> thenRecord) {
             if (thenRecord.isCompatible(elseExpType)) {
                 node.expType = thenRecord;
                 return null;
@@ -1528,7 +1560,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                 commonType = elseExpType;
             } else if (isNullPointerConstant(node.elseExp)) {
                 commonType = thenExpType;
-            } else if (thenExpType instanceof PointerType thenPt && elseExpType instanceof PointerType elsePt) {
+            } else if (thenExpType.unwrap() instanceof PointerType thenPt &&
+                       elseExpType.unwrap() instanceof PointerType elsePt) {
                 Type thenPointee = thenPt.referencedType();
                 Type elsePointee = elsePt.referencedType();
                 boolean mergedConst = thenPointee.isConst() || elsePointee.isConst();
@@ -1616,7 +1649,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             if (node.init instanceof ForInitDeclarationNode forInitDecl) {
                 DeclarationNode decl = forInitDecl.decl;
                 for (InitDeclaratorNode initDecl : decl.initDeclarators) {
-                    if (initDecl.finalType instanceof FunctionTypeNode) {
+                    if (initDecl.finalType.getType().isFunction()) {
                         // for 初始化语句中不允许声明函数类型
                         String msg = "declaration of non-variable '" + reporter.white(initDecl.id.name) +
                                      "' in for loop initial declaration";
@@ -1624,10 +1657,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                     }
                     if (decl.storageClass != null) {
                         // for 初始化语句中不允许有存储类说明符
-                        // 可能被重命名，通过 location 获取
-                        String msg = "declaration of " + decl.storageClass.storageClass + " variable '" +
-                                     reporter.white(reporter.byLocation(initDecl.id.wholeLoc)) +
-                                     "' in for loop initial declaration";
+                        String msg = decl.storageClass.storageClass + " declaration in for loop initial declaration";
                         reporter.error(initDecl.id.wholeLoc, msg);
                     }
                 }
@@ -1684,7 +1714,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             return null;
         }
 
-        if (!(node.func.expType instanceof PointerType pt && pt.referencedType() instanceof FunctionType funcType)) {
+        if (!(node.func.expType.unwrap() instanceof PointerType pt &&
+              pt.referencedType().unwrap() instanceof FunctionType funcType)) {
             // 不是函数类型
             String msg = "called object '" + reporter.white(reporter.byLocation(node.func.wholeLoc)) +
                          "' is not a function or function pointer; have type " +
@@ -1764,10 +1795,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
 
             if (!paramType.isComplete()) {
                 // 形参类型不完整
-                String msg =
-                    "type of formal parameter " + (i + 1) + " is incomplete";
+                String msg = "type of formal parameter " + (i + 1) + " is incomplete";
                 reporter.error(arg.wholeLoc, msg);
-
                 noError = false;
             } else if (!validConvertAsIfByAssignment(arg, paramType)) {
                 // 参数类型不兼容
@@ -1782,8 +1811,12 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
                 // 仅信息打印
                 if (node.func instanceof VariableNode variable) {
                     SymbolTable.Entry entry = symbolTable.get(variable.id.name);
-                    TypeNode paramTypeNode = ((FunctionTypeNode) entry.typeNode).paramTypes.get(i);
-                    IdentifierNode idNode = ((FunctionTypeNode) entry.typeNode).params.get(i);
+                    if (!(underlyingTypeNode(entry.typeNode) instanceof FunctionTypeNode funcTypeNode)) {
+                        reporter.note(msg);
+                        continue;
+                    }
+                    TypeNode paramTypeNode = funcTypeNode.paramTypes.get(i);
+                    IdentifierNode idNode = funcTypeNode.params.get(i);
                     // 匿名参数中参数名可能为 null，特殊处理
                     SourceLocation loc = idNode == null ? paramTypeNode.getWholeLocation() :
                         SourceLocation.concat(paramTypeNode.getWholeLocation(), idNode.getWholeLocation());
@@ -1861,7 +1894,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
             error = true;
         }
         // 没有指向函数指针和指向对象指针（含 void*）间的转换
-        if (targetType instanceof PointerType lpt && node.exp.expType instanceof PointerType rpt) {
+        if (targetType.unwrap() instanceof PointerType lpt && node.exp.expType.unwrap() instanceof PointerType rpt) {
             if (lpt.referencedType().isFunction() != rpt.referencedType().isFunction()) {
                 error = true;
             }
@@ -1939,10 +1972,10 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
 
         // 一个是指向完整对象的指针类型，另一个拥有整数类型
         PointerType ptr;
-        if (lhsType instanceof PointerType lhsPt && rhsType.isInteger()) {
+        if (lhsType.unwrap() instanceof PointerType lhsPt && rhsType.isInteger()) {
             node.rhs = convertTo(node.rhs, BasicType.LONG);
             ptr = lhsPt;
-        } else if (lhsType.isInteger() && rhsType instanceof PointerType rhsPt) {
+        } else if (lhsType.isInteger() && rhsType.unwrap() instanceof PointerType rhsPt) {
             node.lhs = convertTo(node.lhs, BasicType.LONG);
             ptr = rhsPt;
         } else {
@@ -1984,38 +2017,40 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         if (t.isError()) {
             node.expType = ErrorType.INSTANCE;
             return null;
-        } else if (!t.isComplete()) {
-            String msg = "invalid application of '" + reporter.white("sizeof") +
-                         "' to an incomplete type '" +
-                         reporter.white(t.typename()) + "'";
-            reporter.error(node.exp.wholeLoc, msg);
-            node.expType = ErrorType.INSTANCE;
-            return null;
-        } else if (t instanceof FunctionType) {
+        }
+
+        String errorType = null;
+        if (!t.isComplete()) {
+            errorType = "an incomplete";
+        } else if (t.isFunction()) {
+            errorType = "a function";
+        }
+
+        if (errorType != null) {
             String msg = "invalid application of '" + reporter.white("sizeof") +
                          "' to " + errorType + " type " + reporter.typename(t);
             reporter.error(node.exp.wholeLoc, msg);
             node.expType = ErrorType.INSTANCE;
-            return null;
+        } else {
+            node.expType = BasicType.UNSIGNED_LONG;
         }
-        node.expType = BasicType.UNSIGNED_LONG;
         return null;
     }
 
     @Override
     public Void visit(SizeOfTypeNode node) {
         checkType(node.type, null, false);
+
+        String errorType = null;
         if (!node.type.getType().isComplete()) {
+            errorType = "an incomplete";
+        } else if (node.type.getType().isFunction()) {
+            errorType = "a function";
+        }
+
+        if (errorType != null) {
             String msg = "invalid application of '" + reporter.white("sizeof") +
-                         "' to an incomplete type '" +
-                         reporter.white(node.type.typename()) + "'";
-            reporter.error(node.type.wholeLoc, msg);
-            node.expType = ErrorType.INSTANCE;
-            return null;
-        } else if (node.type instanceof FunctionTypeNode) {
-            String msg = "invalid application of '" + reporter.white("sizeof") +
-                         "' to a function type '" +
-                         reporter.white(node.type.typename()) + "'";
+                         "' to " + errorType + " type " + reporter.typename(node.type);
             reporter.error(node.type.wholeLoc, msg);
             node.expType = ErrorType.INSTANCE;
             return null;
@@ -2042,7 +2077,7 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
 
         String memberName = node.member.name;
 
-        if (!(node.base.expType instanceof RecordType<?> rt)) {
+        if (!(node.base.expType.unwrap() instanceof RecordType<?> rt)) {
             String msg = "request for member '" + reporter.white(memberName) +
                          "' in something not a structure or union";
             reporter.error(node.wholeLoc, msg);
@@ -2064,7 +2099,8 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
 
         String memberName = node.member.name;
 
-        if (!(node.pointer.expType instanceof PointerType pt && pt.referencedType() instanceof RecordType<?> rt)) {
+        if (!(node.pointer.expType.unwrap() instanceof PointerType pt &&
+              pt.referencedType() instanceof RecordType<?> rt)) {
             String msg = "request for member '" + reporter.white(memberName) +
                          "' in something not a pointer to structure or union";
             reporter.error(node.wholeLoc, msg);

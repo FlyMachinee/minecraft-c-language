@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.PrintStream;
 
 public final class InitDeclaratorNode extends AstNode {
-    public final TypeNode finalType;
+    public TypeNode finalType;
     public IdentifierNode id;
     public @Nullable InitializerNode init;
 

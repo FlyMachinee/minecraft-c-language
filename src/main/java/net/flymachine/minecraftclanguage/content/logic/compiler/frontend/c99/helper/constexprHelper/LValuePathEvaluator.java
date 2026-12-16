@@ -139,7 +139,7 @@ public final class LValuePathEvaluator implements ExpressionVisitor<Optional<LVa
             return Optional.empty();
         }
 
-        if (!(memberAccess.base.expType instanceof RecordType<?> rt)) {
+        if (!(memberAccess.base.expType.unwrap() instanceof RecordType<?> rt)) {
             return Optional.empty();
         }
 
@@ -158,7 +158,7 @@ public final class LValuePathEvaluator implements ExpressionVisitor<Optional<LVa
         }
 
         PointerConstant addr = (PointerConstant) addrRes.orThrow();
-        if (!(addr.referencedType() instanceof RecordType<?> rt)) {
+        if (!(addr.referencedType().unwrap() instanceof RecordType<?> rt)) {
             return Optional.empty();
         }
 

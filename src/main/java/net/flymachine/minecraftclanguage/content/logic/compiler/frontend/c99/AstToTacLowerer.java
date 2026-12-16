@@ -111,12 +111,13 @@ public final class AstToTacLowerer implements
     }
 
     private TacFunction lowerFunc(FunctionDefinitionNode funcDef) {
-        markByReferenceParameters((FunctionTypeNode) funcDef.funcType);
+        // TypeChecking 保证此处 cast 是安全的
+        FunctionTypeNode functionType = (FunctionTypeNode) funcDef.funcType;
+        markByReferenceParameters(functionType);
 
         instructions = new ArrayList<>();
         funcDef.body.accept(this);
         boolean global = symbolTable.get(funcDef.id.name).attr.isGlobal();
-        FunctionTypeNode functionType = (FunctionTypeNode) funcDef.funcType;
         if (funcDef.id.name.equals("main")) {
             emitTacReturn(new TacConstant(ConstantInt.ZERO));
         } else {
@@ -214,6 +215,8 @@ public final class AstToTacLowerer implements
 
     private void initializeBlockScopeObject(
         String target, Type t, InitializerNode init, long offset, ConstantInitInfo initInfo) {
+        t = t.unwrap();
+
         // 初始化块作用域变量
         if (!t.isAggregate() && !t.isUnion()) {
             SingleInitializerNode singleInit = (SingleInitializerNode) init;
@@ -769,8 +772,8 @@ public final class AstToTacLowerer implements
         }
 
         // 指针运算
-        Type lhsType = binaryExp.lhs.expType;
-        Type rhsType = binaryExp.rhs.expType;
+        Type lhsType = binaryExp.lhs.expType.unwrap();
+        Type rhsType = binaryExp.rhs.expType.unwrap();
         // 指针 + 整数 或 整数 + 指针
         if (op == BinaryOperator.ADD && (lhsType.isPointer() || rhsType.isPointer())) {
             PointerType pointerType;
@@ -781,7 +784,7 @@ public final class AstToTacLowerer implements
                 ptr = binaryExp.lhs;
                 index = binaryExp.rhs;
             } else {
-                pointerType = (PointerType) rhsType;
+                pointerType = (PointerType) rhsType.unwrap();
                 ptr = binaryExp.rhs;
                 index = binaryExp.lhs;
             }
@@ -865,7 +868,7 @@ public final class AstToTacLowerer implements
         if (op == AssignmentOperator.ASSIGN) {
             // 普通赋值
             res = rhs;
-        } else if (assignment.lhs.expType instanceof PointerType pointerType) {
+        } else if (assignment.lhs.expType.unwrap() instanceof PointerType pointerType) {
             // 复合赋值 指针运算
             if (op == AssignmentOperator.ADD_ASSIGN || op == AssignmentOperator.SUBTRACT_ASSIGN) {
                 // ptr += index 或 ptr -= index
@@ -949,7 +952,7 @@ public final class AstToTacLowerer implements
         // 自增自减表达式
         BinaryOperator op = incrementDecrement.isIncrement ? BinaryOperator.ADD : BinaryOperator.SUBTRACT;
         ExpEvalResult dst = eval(incrementDecrement.operand);
-        Type operandType = incrementDecrement.operand.expType;
+        Type operandType = incrementDecrement.operand.expType.unwrap();
         TacConstant step;
         if (operandType instanceof BasicType bt) {
             step = new TacConstant(switch (bt.primitive()) {
@@ -960,7 +963,7 @@ public final class AstToTacLowerer implements
                 case DOUBLE -> ConstantDouble.ONE;
             });
         } else {
-            PointerType pt = (PointerType) operandType;
+            PointerType pt = (PointerType) operandType.unwrap();
             long scale = pt.referencedType().sizeof();
             step = new TacConstant(new ConstantLong(scale));
         }
@@ -1074,8 +1077,8 @@ public final class AstToTacLowerer implements
     }
 
     private TacValue cast(TacValue toCast, Type targetType, Type originType) {
-        targetType = targetType.removeConst();
-        originType = originType.removeConst();
+        targetType = targetType.removeConst().unwrap();
+        originType = originType.removeConst().unwrap();
 
         if (targetType.isCompatible(originType)) {
             return toCast;
@@ -1095,7 +1098,7 @@ public final class AstToTacLowerer implements
         if (targetType instanceof EnumType et) {
             targetBasic = et.enumUnderlyingType();
         } else if (targetType.isBasic()) {
-            targetBasic = (BasicType) targetType;
+            targetBasic = (BasicType) targetType.unwrap();
         } else {
             targetBasic = BasicType.UNSIGNED_LONG;  // pointer
         }
@@ -1104,7 +1107,7 @@ public final class AstToTacLowerer implements
         if (originType instanceof EnumType et) {
             originBasic = et.enumUnderlyingType();
         } else if (originType.isBasic()) {
-            originBasic = (BasicType) originType;
+            originBasic = (BasicType) originType.unwrap();
         } else {
             originBasic = BasicType.UNSIGNED_LONG;
         }
@@ -1188,11 +1191,11 @@ public final class AstToTacLowerer implements
         PointerType pointerType;
         ExpressionNode ptr;
         ExpressionNode index;
-        if (subscript.lhs.expType instanceof PointerType pt) {
+        if (subscript.lhs.expType.unwrap() instanceof PointerType pt) {
             pointerType = pt;
             ptr = subscript.lhs;
             index = subscript.rhs;
-        } else if (subscript.rhs.expType instanceof PointerType pt) {
+        } else if (subscript.rhs.expType.unwrap() instanceof PointerType pt) {
             pointerType = pt;
             ptr = subscript.rhs;
             index = subscript.lhs;
@@ -1240,7 +1243,7 @@ public final class AstToTacLowerer implements
         // s.x
         // 左侧为结构体/联合体对象
         ExpEvalResult lhs = eval(memberAccess.base);
-        RecordType<?> recordType = (RecordType<?>) memberAccess.base.expType;
+        RecordType<?> recordType = (RecordType<?>) memberAccess.base.expType.unwrap();
         String fieldName = memberAccess.member.name;
         long offset = recordType.getField(fieldName).orElseThrow().offset;
 
@@ -1265,7 +1268,8 @@ public final class AstToTacLowerer implements
         // s->x
         // 左侧为指向结构体/联合体指针
         TacAddressDescriptor addrDesc = evalAsAddressDescriptor(ptrMemberAccess.pointer);
-        RecordType<?> recordType = (RecordType<?>) ((PointerType) ptrMemberAccess.pointer.expType).referencedType();
+        RecordType<?> recordType
+            = (RecordType<?>) ((PointerType) ptrMemberAccess.pointer.expType.unwrap()).referencedType().unwrap();
         String fieldName = ptrMemberAccess.member.name;
         long offset = recordType.getField(fieldName).orElseThrow().offset;
 

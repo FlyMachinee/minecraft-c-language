@@ -80,7 +80,7 @@ public abstract class TypeNode extends AstNode {
         }
         if (type instanceof TypedefType tt) {
             TypedefNameNode node = new TypedefNameNode(new IdentifierNode(null, tt.typename));
-            if (tt.isConst()) {
+            if (tt.hasExplicitConst()) {
                 node.constQualifier = new ConstQualifierNode(null);
             }
             node.resolve(fromType(tt.underlyingType));
@@ -93,6 +93,9 @@ public abstract class TypeNode extends AstNode {
         return false;
     }
 
+    /**
+     * 对于数组类型、指针类型、函数类型和 typedef 名，返回的是其原始类型的副本
+     */
     public TypeNode unwrap() {
         return this;
     }

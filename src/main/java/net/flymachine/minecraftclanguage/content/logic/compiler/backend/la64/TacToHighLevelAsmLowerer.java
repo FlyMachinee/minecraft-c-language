@@ -320,7 +320,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
     public Void visit(TacBinaryOperation inst) {
         checkCharacterType(inst.lhs);
         checkCharacterType(inst.rhs);
-        Type lhsType = getType(inst.lhs);
+        Type lhsType = getType(inst.lhs).unwrap();
         HighLevelOperand lhs = lowerValue(inst.lhs);
         HighLevelOperand rhs = lowerValue(inst.rhs);
         HighLevelOperand dst = lowerValue(inst.dst);
@@ -485,7 +485,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
             return null;
         }
 
-        Type type = getType(inst.lhs);
+        Type type = getType(inst.lhs).unwrap();
         AsmType asmType = type.toAsmType();
         HighLevelOperand lhs = lowerValue(inst.lhs);
         HighLevelOperand rhs = lowerValue(inst.rhs);
@@ -1002,8 +1002,8 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
     @Override
     public Void visit(TacIndirectCall inst) {
         isLeafFunction = false;
-        Type funcType = getType(inst.funcPtr);
-        FunctionType ft = (FunctionType) ((PointerType) funcType).referencedType();
+        PointerType funcType = (PointerType) getType(inst.funcPtr).unwrap();
+        FunctionType ft = (FunctionType) funcType.referencedType().unwrap();
         Signature signature = CallingConvention.allocate(ft);
         passArguments(inst.args, inst.dst, signature);
         target.add(new CallIndirect(lowerValue(inst.funcPtr), signature));

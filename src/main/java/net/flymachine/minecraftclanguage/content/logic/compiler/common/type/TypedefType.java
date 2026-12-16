@@ -40,7 +40,20 @@ public final class TypedefType extends Type {
     }
 
     @Override
+    public boolean isConst() {
+        return unwrap().isConst();
+    }
+
+    public boolean hasExplicitConst() {
+        return isConst;
+    }
+
+    @Override
     public Type setConst(boolean isConst) {
+        // 去除 const 时，同时需要去除底层类型的 const
+        if (!isConst && underlyingType.isConst()) {
+            return underlyingType.removeConst();
+        }
         return this.isConst == isConst ? this : new TypedefType(typename, underlyingType, isConst);
     }
 

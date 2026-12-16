@@ -85,15 +85,21 @@ public final class ReachingCopiesAnalysis {
     private static boolean isAllowedCopy(SymbolTable symbolTable, TacCopy copy) {
         // 我们会使用 TacCopy 来进行相同长度的、类型不同的整数/指针之间的类型转换
         // 若两个整数类型的符号不同，我们就认为这条 TacCopy 是一条类型转换指令，排除在到达复制分析之外
-        Type srcType = TacUtil.getType(symbolTable, copy.src);
-        Type dstType = TacUtil.getType(symbolTable, copy.dst);
+        Type srcType = TacUtil.getType(symbolTable, copy.src).unwrap().removeConst();
+        Type dstType = TacUtil.getType(symbolTable, copy.dst).unwrap().removeConst();
         if (srcType.isCompatible(dstType)) {
             return true;
         }
-        assert srcType.isScalar() && dstType.isScalar() : "Only allow scalar type conversion";
-        boolean lhsSignedness = !srcType.isPointer() && ((BasicType) srcType).isSigned();
-        boolean rhsSignedness = !dstType.isPointer() && ((BasicType) dstType).isSigned();
-        return lhsSignedness == rhsSignedness;
+        boolean srcSupported = srcType.isPointer() || srcType instanceof BasicType srcBasic && srcBasic.isInteger();
+        boolean dstSupported = dstType.isPointer() || dstType instanceof BasicType dstBasic && dstBasic.isInteger();
+
+        if (!srcSupported || !dstSupported) {
+            return false;
+        }
+
+        boolean srcSigned = srcType instanceof BasicType srcBasic && srcBasic.isSigned();
+        boolean dstSigned = dstType instanceof BasicType dstBasic && dstBasic.isSigned();
+        return srcSigned == dstSigned;
     }
 
     private static CopyInterner makeCopyInterner(FunctionContext ctx) {

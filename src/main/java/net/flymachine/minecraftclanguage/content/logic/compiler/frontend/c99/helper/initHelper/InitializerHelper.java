@@ -53,7 +53,7 @@ public final class InitializerHelper {
      */
     public @NotNull InitializerNode normalize(Type typeToInit, InitializerNode init) {
         // 字符串字面量初始化特例
-        if (typeToInit instanceof ArrayType at) {
+        if (typeToInit.unwrap() instanceof ArrayType at) {
             StringLiteralNode str = extractStringLiteral(init);
             if (str != null) {
                 return normalizeStringInit(at, str, init);
@@ -270,7 +270,7 @@ public final class InitializerHelper {
             // 字符串字面量初始化内层 char[]
             if (initializer instanceof SingleInitializerNode sin && sin.exp instanceof StringLiteralNode str) {
                 Type subtype = cursor.subtype();
-                if (subtype instanceof ArrayType innerArray) {
+                if (subtype.unwrap() instanceof ArrayType innerArray) {
                     if (innerArray.elementType().isCharacter()) {
                         long innerSize = innerArray.size().value();
                         if (str.literal.length > innerSize) {
@@ -386,7 +386,7 @@ public final class InitializerHelper {
 
         // 遍历列表
         for (DesignatorNode designator : designators) {
-            if (currentType instanceof ArrayType at && designator instanceof ArrayDesignatorNode adn) {
+            if (currentType.unwrap() instanceof ArrayType at && designator instanceof ArrayDesignatorNode adn) {
                 // 数组中只允许出现数组指代符
                 typeChecker.checkExpression(adn.index);
 
@@ -414,7 +414,7 @@ public final class InitializerHelper {
                 currentType = at.elementType();
                 continue;
             }
-            if (currentType instanceof RecordType<?> rt && designator instanceof MemberDesignatorNode mdn) {
+            if (currentType.unwrap() instanceof RecordType<?> rt && designator instanceof MemberDesignatorNode mdn) {
                 // 结构体/联合体中只允许出现成员指代符
                 String memberName = mdn.member.name;
                 if (!rt.hasField(memberName)) {
@@ -457,6 +457,7 @@ public final class InitializerHelper {
      * @return 构造得到的初始化器
      */
     public static InitializerNode zeroInitializer(Type t) {
+        t = t.unwrap();
         if (t instanceof BasicType bt) {
             // 整数类型对象被初始化成无符号的零
             // 浮点类型对象被初始化成正零
@@ -533,7 +534,7 @@ public final class InitializerHelper {
     private void toStaticInitHelper(Type type, InitializerNode normalized, List<StaticInit> result) {
 
         // 字符串字面量初始化 char[]
-        if (type instanceof ArrayType at &&
+        if (type.unwrap() instanceof ArrayType at &&
             normalized instanceof SingleInitializerNode sin && sin.exp instanceof StringLiteralNode str) {
 
             if (!at.elementType().isCharacter()) {
@@ -608,13 +609,13 @@ public final class InitializerHelper {
             return;
         }
         if (normalized instanceof CompoundInitializerNode cin) {
-            if (type instanceof ArrayType at) {
+            if (type.unwrap() instanceof ArrayType at) {
                 for (DesignationInitializerNode din : cin.inits) {
                     toStaticInitHelper(at.elementType(), din.initializer, result);
                 }
                 return;
             }
-            if (type instanceof StructType st) {
+            if (type.unwrap() instanceof StructType st) {
                 long offset = 0;
                 List<Field> fields = st.info().fields();
                 int index = 0;
@@ -640,7 +641,7 @@ public final class InitializerHelper {
                 }
                 return;
             }
-            if (type instanceof UnionType ut) {
+            if (type.unwrap() instanceof UnionType ut) {
                 assert cin.inits.size() == 1;
                 DesignationInitializerNode din = cin.inits.get(0);
                 Field field = ut.info().getField(((MemberDesignatorNode) din.designators.get(0)).member.name)
