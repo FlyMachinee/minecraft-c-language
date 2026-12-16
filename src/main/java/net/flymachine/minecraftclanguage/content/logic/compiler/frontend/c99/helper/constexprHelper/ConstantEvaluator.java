@@ -319,7 +319,7 @@ public final class ConstantEvaluator implements ConstantEvalVisitor {
         }
         return node.expType.isError() ?
             Either.right(node.wholeLoc) :
-            Either.left(new ConstantUnsignedLong(node.expType.sizeof()));
+            Either.left(new ConstantUnsignedLong(node.exp.expType.sizeof()));
     }
 
     @Override
