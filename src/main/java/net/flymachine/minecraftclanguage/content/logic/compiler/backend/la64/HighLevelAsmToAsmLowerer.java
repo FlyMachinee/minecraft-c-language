@@ -1,5 +1,6 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64;
 
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.CallingConvention;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.isa.instruction.LA64FloatCompareCondition;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.ConditionFlagRegister;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.FloatingPointRegister;
@@ -182,7 +183,7 @@ public final class HighLevelAsmToAsmLowerer implements HighLevelVisitor<Void> {
         // 申请栈空间
         lowerBinary(Binary.Operator.ADD, AsmType.DWORD, SP, new Immediate(-size), SP);
 
-        long offset = function.returnBigStruct() ? -8 : 0;
+        long offset = function.savedRegistersBaseOffset();
         // 保存被调用者保存寄存器
         for (LA64Register reg : function.savedRegisters) {
             offset -= 8;
@@ -191,6 +192,14 @@ public final class HighLevelAsmToAsmLowerer implements HighLevelVisitor<Void> {
         }
         // 设置新的 fp
         lowerBinary(Binary.Operator.ADD, AsmType.DWORD, SP, new Immediate(size), FP);
+
+        var variadicArea = function.variadicArea;
+        if (variadicArea != null) {
+            // 在具名形参搬运之前保存其余 GAR，使 a7 槽与调用者栈上传入的参数连续
+            for (int i = variadicArea.firstGar(); i < CallingConvention.MAX_GAR; i++) {
+                lowerStore(AsmType.DWORD, CallingConvention.GAR_REGS[i], FP, new Immediate(variadicArea.garOffset(i)));
+            }
+        }
     }
 
     private void generateEpilogue(HighLevelFunction function) {
@@ -198,7 +207,7 @@ public final class HighLevelAsmToAsmLowerer implements HighLevelVisitor<Void> {
         if (size == 0) {
             return;
         }
-        long offset = function.returnBigStruct() ? -8 : 0;
+        long offset = function.savedRegistersBaseOffset();
         // 恢复被调用者保存寄存器
         for (LA64Register reg : function.savedRegisters) {
             offset -= 8;

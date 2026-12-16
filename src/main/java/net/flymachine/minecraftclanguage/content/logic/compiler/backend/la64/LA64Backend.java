@@ -97,7 +97,7 @@ public final class LA64Backend {
         // 函数不使用 $fp 时，省去对 $fp 的保存和恢复
         // 这包括：栈帧的建立以及恢复（$ra、callee-saved 寄存器、局部变量）、函数的栈上实参（需要通过 $fp 访问）、
         // 以及函数是否返回大结构体（此时返回地址保存在栈帧，需要通过 $fp 访问）
-        if (function.isLeaf && function.variableSize == 0
+        if (function.isLeaf && function.variadicArea == null && function.variableSize == 0
             && function.signature.stackSize() == 0 && !function.returnBigStruct()
             && function.savedRegisters.size() == 1) {
             function.savedRegisters.clear();

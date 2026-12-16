@@ -6,6 +6,7 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.hig
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.*;
 import net.flymachine.minecraftclanguage.content.logic.compiler.common.type.record.Field;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,9 +34,20 @@ public final class CallingConvention {
     }
 
     /**
+     * 分配被调用端的具名形参。对象副本由调用者分配，入参栈偏移只包含传参槽
+     */
+    public static CalleeLayout allocateCallee(FunctionType funcType) {
+        State state = new State(true);
+        Signature signature = allocate(funcType.returnType(), funcType.parameterTypes(),
+                                       funcType.parameterCount(), state);
+        VariadicArea variadicArea = funcType.isVariadic() ? new VariadicArea(state.garUsed, state.stackOffset) : null;
+        return new CalleeLayout(signature, variadicArea);
+    }
+
+    /**
      * 根据调用实参，分配每个实参和返回值的寄存器/栈位置
      */
-    public static Signature allocateByCall(FunctionType funcType, List<Type> argumentTypes) {
+    public static Signature allocateCaller(FunctionType funcType, List<Type> argumentTypes) {
         int fixedCount = funcType.parameterCount();
         if (argumentTypes.size() < fixedCount || !funcType.isVariadic() && argumentTypes.size() != fixedCount) {
             throw new IllegalArgumentException("Argument count does not match function type: " + funcType);
@@ -47,7 +59,7 @@ public final class CallingConvention {
         List<Type> paramTypes = new ArrayList<>(argumentTypes.size());
         paramTypes.addAll(funcType.parameterTypes().subList(0, fixedCount));
         paramTypes.addAll(argumentTypes.subList(fixedCount, argumentTypes.size()));
-        return allocate(funcType.returnType(), paramTypes, fixedCount);
+        return allocate(funcType.returnType(), paramTypes, fixedCount, new State());
     }
 
     /**
@@ -66,12 +78,10 @@ public final class CallingConvention {
      * @param paramTypes 参数类型列表
      */
     public static Signature allocate(@NotNull Type returnType, @NotNull List<Type> paramTypes) {
-        return allocate(returnType, paramTypes, paramTypes.size());
+        return allocate(returnType, paramTypes, paramTypes.size(), new State());
     }
 
-    private static Signature allocate(Type returnType, List<Type> paramTypes, int fixedCount) {
-        State s = new State();
-
+    private static Signature allocate(Type returnType, List<Type> paramTypes, int fixedCount, State s) {
         // 先处理返回值：大结构体返回会占用 a0 作为隐藏指针
         Placement ret = allocateReturn(returnType, s);
 
@@ -85,13 +95,13 @@ public final class CallingConvention {
         for (int i = 0; i < paramTypes.size(); i++) {
             Type type = paramTypes.get(i);
             Placement p = i < fixedCount ? allocateParam(type, s) : allocateVariadicParam(type, s);
-            if (p instanceof Placement.ByReference) {
+            if (!s.callee && p instanceof Placement.ByReference) {
                 byRefIndices.add(i);
             }
             params.add(p);
         }
 
-        // 从 stackSize 开始分配副本
+        // 先排完所有栈上传递的参数槽，再分配按引用传递的对象副本，这个空间由调用者分配
         for (int idx : byRefIndices) {
             Placement.ByReference br = (Placement.ByReference) params.get(idx);
             Type t = paramTypes.get(idx);
@@ -331,9 +341,64 @@ public final class CallingConvention {
     }
 
     private static final class State {
+        final boolean callee;
         int garUsed = 0;
         int farUsed = 0;
         long stackOffset = 0;
+
+        State() {
+            this(false);
+        }
+
+        State(boolean callee) {
+            this.callee = callee;
+        }
+    }
+
+    /**
+     * 被调用函数的入口布局，包含返回值约定和具名形参的位置
+     *
+     * @param signature    返回值和具名形参的布局。栈大小只计入入参槽，不包含调用者为间接传递分配的对象副本
+     * @param variadicArea 变参区域布局，定参函数为 null
+     */
+    public record CalleeLayout(Signature signature, @Nullable VariadicArea variadicArea) { }
+
+    /**
+     * 变参函数的入口布局
+     * <p>
+     * 所有偏移都相对于函数入口时的 $sp，即建立栈帧后的 $fp
+     *
+     * @param firstGar        分配完固定形参（含隐藏返回指针）后，第一个可能承载可变实参的 GAR，等于 MAX_GAR 表示没有剩余 GAR
+     * @param nextStackOffset 固定形参分配后，下一个可用入参栈槽的偏移
+     */
+    public record VariadicArea(int firstGar, long nextStackOffset) {
+
+        /**
+         * 返回指定 GAR 的保存槽偏移。每槽占 GRLEN 字节
+         * <p>
+         * a7 的保存槽位于 FP - 8，紧邻 FP + 0 处的第一个入参栈槽
+         */
+        public long garOffset(int index) {
+            return (long) (index - MAX_GAR) * GRLEN;
+        }
+
+        /**
+         * 返回 va_start 使用的起始偏移
+         * <p>
+         * 有剩余 GAR 时从第一个保存槽开始，否则从具名栈参数之后开始
+         */
+        public long firstVarArgOffset() {
+            return firstGar == MAX_GAR ? nextStackOffset : garOffset(firstGar);
+        }
+
+        /**
+         * 返回变参函数寄存器保存区的字节大小
+         * <p>
+         * 填充位于低地址侧（栈底），各 GAR 的保存槽偏移保持固定
+         */
+        public long saveSize() {
+            return -garOffset(firstGar);
+        }
     }
 }
 

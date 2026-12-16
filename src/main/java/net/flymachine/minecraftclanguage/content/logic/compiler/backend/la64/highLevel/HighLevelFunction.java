@@ -1,11 +1,13 @@
 package net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel;
 
+import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.CallingConvention.VariadicArea;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.Placement;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.abi.lp64d.callConv.Signature;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.GeneralPurposeRegister;
 import net.flymachine.minecraftclanguage.content.logic.architecture.la64.register.LA64Register;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction.HighLevelInstruction;
 import net.flymachine.minecraftclanguage.content.logic.compiler.backend.la64.highLevel.instruction.Label;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.PrintStream;
 import java.util.ArrayList;
@@ -16,10 +18,10 @@ import java.util.List;
  * |      参数..      |
  * |      参数9       |   <- fp
  * |-----------------|
- * |  返回大结构体地址  |   <- fp-8 ?
- * |     保存的ra     |   <- fp-8
- * |     保存的fp     |   <- fp-16
- * | 被调用者保存寄存器  |   <- fp-24
+ * | 匿名参数 GAR 保存区 |   <- a7 槽紧贴入口 sp，填充在低地址侧
+ * | 返回大结构体地址槽  |   <- 可选
+ * | 保存的 fp / ra   |
+ * | 其他需保存的寄存器 |
  * |   局部、临时变量   |
  * |     padding     |
  * |     参数...      |   <- sp+..
@@ -33,6 +35,7 @@ public class HighLevelFunction implements HighLevelTopLevel {
     public final String name;
     public final boolean global;
     public final Signature signature;
+    public final @Nullable VariadicArea variadicArea;
     public List<HighLevelInstruction> insts;
 
     /**
@@ -61,9 +64,15 @@ public class HighLevelFunction implements HighLevelTopLevel {
 
     public HighLevelFunction(String name, boolean global, Signature signature, boolean isLeaf,
         List<HighLevelInstruction> insts) {
+        this(name, global, signature, isLeaf, insts, null);
+    }
+
+    public HighLevelFunction(String name, boolean global, Signature signature, boolean isLeaf,
+        List<HighLevelInstruction> insts, @Nullable VariadicArea variadicArea) {
         this.name = name;
         this.global = global;
         this.signature = signature;
+        this.variadicArea = variadicArea;
         this.insts = insts;
         this.isLeaf = isLeaf;
         this.savedRegisters.add(GeneralPurposeRegister.FP);
@@ -72,15 +81,27 @@ public class HighLevelFunction implements HighLevelTopLevel {
         }
     }
 
-    /**
-     * 函数返回大结构体，其返回结构体的地址保存在 fp-8 处
-     */
     public boolean returnBigStruct() {
         return signature.ret() instanceof Placement.ByReference;
     }
 
+    public static long returnPointerOffset(@Nullable VariadicArea variadicArea) {
+        return -(variadicArea == null ? 0 : variadicArea.saveSize()) - 8;
+    }
+
+    public long savedRegistersBaseOffset() {
+        if (returnBigStruct()) {
+            return returnPointerOffset(variadicArea);
+        }
+        return variadicArea == null ? 0 : -variadicArea.saveSize();
+    }
+
+    public long fixedFrameSize() {
+        return -savedRegistersBaseOffset() + savedRegisters.size() * 8L;
+    }
+
     public long getStackFrameSize() {
-        long size = savedRegisters.size() * 8L + (returnBigStruct() ? 8L : 0L) + variableSize + maxCallStackArgSize;
+        long size = fixedFrameSize() + variableSize + maxCallStackArgSize;
         return (size + STACK_ALIGNMENT - 1) & -STACK_ALIGNMENT;
     }
 
