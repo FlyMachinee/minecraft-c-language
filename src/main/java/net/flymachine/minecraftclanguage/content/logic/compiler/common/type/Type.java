@@ -12,8 +12,14 @@ public abstract class Type {
 
     abstract TypeKind kind();
 
+    /**
+     * 返回类型递归展开别名后的原始类型
+     */
     public Type unwrap() { return this; }
 
+    /**
+     * 检查类型是否(递归地)包含别名
+     */
     public boolean containsAlias() { return false; }
 
     public boolean isBasic() {
@@ -68,26 +74,46 @@ public abstract class Type {
         this.isConst = isConst;
     }
 
+    /**
+     * 检查该类型顶层是否被 const 修饰，要求 const 语义存在
+     */
     public boolean isConst() {
         return this.isConst;
     }
 
+    /**
+     * 返回一个新的类型实例（在变化的情况下），具有相同的类型信息，但顶层 const 修饰符被设置为 isConst（要求 const 语义存在）
+     */
     public abstract Type setConst(boolean isConst);
 
+    /**
+     * 返回一个新的类型实例（在有变化的情况下），具有相同的类型信息，且含有顶层的 const 修饰符（const 语义存在时）
+     */
     public final Type addConst() {
         return this.setConst(true);
     }
 
+    /**
+     * 返回一个新的类型实例（在有变化的情况下），具有相同的类型信息，且不含顶层的 const 修饰符（const 语义存在时）
+     */
     public final Type removeConst() {
         return this.setConst(false);
     }
 
+    /**
+     * 返回一个新的类型实例（在有变化的情况下），具有相同的类型信息，且不含顶层的所有修饰符
+     */
     public final Type removeQualifiers() {
         return this.removeConst();
     }
 
     public abstract boolean isCompatible(Type other);
 
+    /**
+     * 合并两个类型，返回一个新的类型实例，其为两个类型的公共类型
+     * <p>
+     * 错误时返回 {@link ErrorType#INSTANCE}
+     */
     public abstract Type merge(Type other);
 
     /**
