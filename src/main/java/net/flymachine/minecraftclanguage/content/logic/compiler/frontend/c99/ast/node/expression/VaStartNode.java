@@ -10,7 +10,7 @@ public final class VaStartNode extends VariadicBuiltinNode {
     public ExpressionNode last;
 
     public VaStartNode(SourceLocation wholeLocation, ExpressionNode ap, ExpressionNode last) {
-        super(wholeLocation, "__builtin_va_start");
+        super(wholeLocation, "va_start");
         this.ap = ap;
         this.last = last;
     }

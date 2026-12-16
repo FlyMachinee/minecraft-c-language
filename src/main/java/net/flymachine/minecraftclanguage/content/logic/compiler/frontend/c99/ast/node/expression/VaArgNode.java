@@ -11,7 +11,7 @@ public final class VaArgNode extends VariadicBuiltinNode {
     public TypeNode argType;
 
     public VaArgNode(SourceLocation wholeLocation, ExpressionNode ap, TypeNode argType) {
-        super(wholeLocation, "__builtin_va_arg");
+        super(wholeLocation, "va_arg");
         this.ap = ap;
         this.argType = argType;
     }

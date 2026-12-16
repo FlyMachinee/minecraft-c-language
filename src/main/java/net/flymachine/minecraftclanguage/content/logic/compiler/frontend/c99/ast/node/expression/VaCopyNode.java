@@ -10,7 +10,7 @@ public final class VaCopyNode extends VariadicBuiltinNode {
     public ExpressionNode src;
 
     public VaCopyNode(SourceLocation wholeLocation, ExpressionNode dst, ExpressionNode src) {
-        super(wholeLocation, "__builtin_va_copy");
+        super(wholeLocation, "va_copy");
         this.dst = dst;
         this.src = src;
     }

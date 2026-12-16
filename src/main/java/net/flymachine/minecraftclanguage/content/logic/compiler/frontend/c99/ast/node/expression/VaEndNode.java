@@ -9,7 +9,7 @@ public final class VaEndNode extends VariadicBuiltinNode {
     public ExpressionNode ap;
 
     public VaEndNode(SourceLocation wholeLocation, ExpressionNode ap) {
-        super(wholeLocation, "__builtin_va_end");
+        super(wholeLocation, "va_end");
         this.ap = ap;
     }
 

@@ -47,8 +47,11 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         this.constantEvaluator = new ConstantEvaluator(symbolTable, reporter);
     }
 
+    private static final PointerType VA_LIST_TYPE = new PointerType(VoidType.INSTANCE);
+
     private final SymbolTable symbolTable = new SymbolTable();
     private FunctionDefinitionNode functionContext = null;
+    private boolean lastParameterDeclaredAsArrayOrFunction;
 
     public SymbolTable getSymbolTable() {
         return symbolTable;
@@ -87,6 +90,13 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
         if (!(node.funcType instanceof FunctionTypeNode funcType)) {
             reporter.error(node.id.wholeLoc, "function definition requires a function declarator");
             return null;
+        }
+
+        // 形参调整会把数组或函数类型改为指针，但 va_start 仍检查其原始类型
+        lastParameterDeclaredAsArrayOrFunction = false;
+        if (funcType.isVariadic() && !funcType.hasNoParameters()) {
+            TypeNode lastType = underlyingTypeNode(funcType.paramTypes.get(funcType.paramTypes.size() - 1));
+            lastParameterDeclaredAsArrayOrFunction = lastType.getType().isArray() || lastType.getType().isFunction();
         }
         visitFunctionDeclaration(node.id, funcType, node.storageClass, true);
 
@@ -1709,6 +1719,119 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
     }
 
     @Override
+    public Void visit(VaStartNode node) {
+        boolean validList = checkVaListOperand(node, node.ap, true);
+        boolean validLast = checkVaStartLastParameter(node);
+        node.expType = validList && validLast ? VoidType.INSTANCE : ErrorType.INSTANCE;
+        return null;
+    }
+
+    private boolean checkVaStartLastParameter(VaStartNode node) {
+        String vaStartName = "'" + reporter.white("va_start") + "'";
+
+        if (functionContext == null || !(functionContext.funcType instanceof FunctionTypeNode function) ||
+            !function.isVariadic()) {
+            reporter.error(node.wholeLoc, vaStartName + " used outside a variadic function");
+            return false;
+        }
+
+        IdentifierNode lastParam = function.params.isEmpty() ? null : function.params.get(function.params.size() - 1);
+        if (lastParam == null || !(node.last instanceof VariableNode last) || !lastParam.name.equals(last.id.name)) {
+            reporter.error(node.last.wholeLoc, "second parameter of " + vaStartName + " not last named argument");
+            return false;
+        }
+
+        checkExpression(last);
+
+        if (last.expType.isError()) {
+            return false;
+        }
+
+        if (lastParameterDeclaredAsArrayOrFunction) {
+            String msg = "last named parameter used with " + vaStartName + " declared as an array or function";
+            reporter.error(node.last.wholeLoc, msg);
+            return false;
+        }
+        Type declaredType = last.expType.unwrap().removeQualifiers();
+        if (!declaredType.isCompatible(defaultPromotedArgumentType(declaredType))) {
+            String msg = "last named parameter used with " + vaStartName +
+                         " has a type changed by default argument promotions";
+            reporter.error(node.last.wholeLoc, msg);
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    public Void visit(VaArgNode node) {
+        boolean validList = checkVaListOperand(node, node.ap, true);
+
+        int errorsBefore = reporter.getErrorCount();
+        checkType(node.argType, null, false);
+        Type argType = node.argType.getType();
+        if (argType.isError() || reporter.getErrorCount() != errorsBefore) {
+            node.expType = ErrorType.INSTANCE;
+            return null;
+        }
+
+        Type unqualified = argType.removeQualifiers();
+        if (!unqualified.isObject() || unqualified.isArray()) {
+            String msg = "'" + reporter.white("va_arg") + "' requires a complete non-array object type; got " +
+                         reporter.typename(argType);
+            reporter.error(node.argType.wholeLoc, msg);
+            node.expType = ErrorType.INSTANCE;
+        } else if (!unqualified.isCompatible(defaultPromotedArgumentType(unqualified))) {
+            Type promoted = defaultPromotedArgumentType(unqualified);
+            String msg = reporter.typename(argType) + " is promoted to " + reporter.typename(promoted) +
+                         " when passed through '" + reporter.white("...") + "'";
+            reporter.error(node.argType.wholeLoc, msg);
+            msg = "(so you should pass " + reporter.typename(promoted) + " not " + reporter.typename(argType) +
+                  " to '" + reporter.white("va_arg") + "')";
+            reporter.note(msg);
+            node.expType = ErrorType.INSTANCE;
+        } else {
+            node.expType = validList ? argType : ErrorType.INSTANCE;
+        }
+        return null;
+    }
+
+    @Override
+    public Void visit(VaCopyNode node) {
+        boolean validDestination = checkVaListOperand(node, node.dst, true);
+        boolean validSource = checkVaListOperand(node, node.src, false);
+        node.expType = validDestination && validSource ? VoidType.INSTANCE : ErrorType.INSTANCE;
+        return null;
+    }
+
+    @Override
+    public Void visit(VaEndNode node) {
+        node.expType = checkVaListOperand(node, node.ap, false) ? VoidType.INSTANCE : ErrorType.INSTANCE;
+        return null;
+    }
+
+    private boolean checkVaListOperand(VariadicBuiltinNode builtin, ExpressionNode operand, boolean lvalue) {
+        checkExpression(operand);
+        Type type = operand.expType;
+        if (type.isError()) {
+            return false;
+        }
+        String builtinName = "'" + reporter.white(builtin.builtinName) + "'";
+        String vaListTypeName = "'" + reporter.white("va_list") + "'";
+        if (!VA_LIST_TYPE.isCompatible(type.removeQualifiers())) {
+            String msg = "argument to " + builtinName + " must have type " + vaListTypeName + "; got " +
+                         reporter.typename(type);
+            reporter.error(operand.wholeLoc, msg);
+            return false;
+        }
+        if (lvalue && !isModifiableLvalueExpression(operand)) {
+            String msg = "argument to " + builtinName + " must be a modifiable " + vaListTypeName + " lvalue";
+            reporter.error(operand.wholeLoc, msg);
+            return false;
+        }
+        return true;
+    }
+
+    @Override
     public Void visit(FunctionCallNode node) {
         node.func = checkExpressionAndDecay(node.func);
         if (node.func.expType.isError()) {
@@ -1849,12 +1972,13 @@ public final class TypeCheckingPass implements AstVisitor<Void> {
     }
 
     private ExpressionNode defaultArgumentPromotion(ExpressionNode arg) {
-        if (!arg.expType.isCharacter() && !arg.expType.isEnum()) {
-            return arg;
-        }
+        Type promoted = defaultPromotedArgumentType(arg.expType);
+        return arg.expType == promoted ? arg : convertTo(arg, promoted);
+    }
 
+    private static Type defaultPromotedArgumentType(Type type) {
         // 字符类型的值均可由 int 表示，当前枚举的兼容整数类型也是 int
-        return convertTo(arg, BasicType.INT);
+        return type.isCharacter() || type.isEnum() ? BasicType.INT : type;
     }
 
     @Override
