@@ -8,6 +8,8 @@ import net.flymachine.minecraftclanguage.content.logic.compiler.frontend.c99.ast
 import net.flymachine.minecraftclanguage.content.logic.errorHandle.SourceLocation;
 
 import java.io.PrintStream;
+import java.util.ArrayList;
+import java.util.Collections;
 
 public abstract class TypeNode extends AstNode {
     public ConstQualifierNode constQualifier = null;
@@ -32,7 +34,8 @@ public abstract class TypeNode extends AstNode {
         if (type instanceof FunctionType ft) {
             return new FunctionTypeNode(
                 null, fromType(ft.returnType()),
-                ft.parameterTypes().stream().map(TypeNode::fromType).toList(), null);
+                ft.parameterTypes().stream().map(TypeNode::fromType).toList(),
+                new ArrayList<>(Collections.nCopies(ft.parameterTypes().size(), null)));
         }
         if (type instanceof PointerType pt) {
             PointerTypeNode node = new PointerTypeNode(null, fromType(pt.referencedType()));
