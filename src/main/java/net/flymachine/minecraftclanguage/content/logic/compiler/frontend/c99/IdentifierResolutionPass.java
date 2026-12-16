@@ -70,29 +70,36 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
     }
 
     private void visitTypeNode(TypeNode type) {
-        if (type instanceof FunctionTypeNode funcType) {
+        if (type instanceof TypedefNameNode alias) {
+            visitTypedefNameNode(alias);
+        } else if (type instanceof FunctionTypeNode funcType) {
             visitTypeNode(funcType.retType);
             visitFunctionTypeNode(funcType, false);
-        }
-
-        if (type instanceof ArrayTypeNode arrayType) {
+        } else if (type instanceof ArrayTypeNode arrayType) {
             if (arrayType.size != null) {
                 arrayType.size.accept(this);
             }
             visitTypeNode(arrayType.elementType);
-        }
-
-        if (type instanceof PointerTypeNode pointerType) {
+        } else if (type instanceof PointerTypeNode pointerType) {
             visitTypeNode(pointerType.referencedType);
-        }
-
-        if (type instanceof RecordTypeNode<?> recordType) {
+        } else if (type instanceof RecordTypeNode<?> recordType) {
             visitRecordTypeNode(recordType);
-        }
-
-        if (type instanceof EnumTypeNode enumType) {
+        } else if (type instanceof EnumTypeNode enumType) {
             visitEnumTypeNode(enumType);
         }
+    }
+
+    private void visitTypedefNameNode(TypedefNameNode alias) {
+        // 将 typedef 类型名绑定至其定义处
+        if (alias.resolved()) {
+            return;
+        }
+        IdentifierEntry entry = scopeStack.declarationOf(alias.id.name).orElse(null);
+        if (entry == null || entry.kind != SymbolKind.TYPEDEF) {
+            reporter.error(alias.wholeLoc, "unknown type name '" + reporter.white(alias.id.name) + "'");
+            return;
+        }
+        alias.resolve(entry.t);
     }
 
     private void visitRecordTypeNode(RecordTypeNode<?> recordType) {
@@ -172,11 +179,6 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
     }
 
     private void visitFunctionTypeNode(FunctionTypeNode funcType, boolean isDefinition) {
-        if (funcType.hasNoParameters()) {
-            // 参数列表为单独的 void
-            return;
-        }
-
         if (!isDefinition) {
             enterScope(); // 函数原型作用域
         }
@@ -187,7 +189,7 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
 
             IdentifierNode identifier = funcType.params.get(i);
             if (identifier == null) {
-                if (isDefinition) {
+                if (isDefinition && !funcType.hasNoParameters()) {
                     String msg = "ISO C99 does not support omitting parameter names in function definitions";
                     reporter.error(type.getWholeLocation(), msg);
                 }
@@ -206,6 +208,10 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
 
     @Override
     public Void visit(FunctionDefinitionNode node) {
+        if (node.storageClass != null && node.storageClass.storageClass == StorageClassSpecifier.TYPEDEF) {
+            String msg = "function definition declared '" + reporter.white("typedef") + "'";
+            reporter.error(node.storageClass.wholeLoc, msg);
+        }
         if (node.funcType instanceof FunctionTypeNode funcType) {
             // 先处理其返回类型
             visitTypeNode(funcType.retType);
@@ -265,13 +271,15 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
 
     @Override
     public Void visit(DeclarationNode node) {
+        boolean isTypedefDecl = node.storageClass != null
+                                && node.storageClass.storageClass == StorageClassSpecifier.TYPEDEF;
+
         if (node.initDeclarators.isEmpty()) {
             if (node.baseType instanceof RecordTypeNode<?> recordType) {
                 if (recordType.memberDeclarations == null) {
                     // struct/union S;
                     assert recordType.tag != null;
                     checkTagInCurrentScope(recordType);
-                    return null;
                 } else {
                     // struct/record tag? { ... };
                     if (recordType.tag == null) {
@@ -281,25 +289,52 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
                     }
                     visitTypeNode(recordType);
                 }
-            }
-            if (node.baseType instanceof EnumTypeNode enumType) {
+            } else if (node.baseType instanceof EnumTypeNode enumType) {
                 // enum E; 和 enum E { ... }; 都走 visitTypeNode
                 // 引用形式会在 resolveTagReference 里根据是否已定义决定合法或报错
                 // 定义形式会在 visitEnumTypeNode 里注册枚举常量
                 visitTypeNode(enumType);
-                return null;
             }
+
+            if (isTypedefDecl) {
+                // e.g. typedef int;
+                reporter.warning(node.storageClass.wholeLoc, "useless type name in empty declaration");
+            }
+            return null;
         }
 
         for (InitDeclaratorNode initDecl : node.initDeclarators) {
             visitTypeNode(initDecl.finalType);
+            if (isTypedefDecl) {
+                declareTypedef(initDecl);
+            } else {
                 boolean defined = !(initDecl.finalType.getType().isFunction()) && initDecl.init != null;
                 visitDeclarationLike(initDecl.id, initDecl.finalType, node.storageClass, defined, false);
+            }
             if (initDecl.init != null) {
                 initDecl.init.accept(this);
             }
         }
         return null;
+    }
+
+    private void declareTypedef(InitDeclaratorNode decl) {
+        var id = decl.id;
+        if (decl.init != null) {
+            reporter.error(id.wholeLoc, "typedef '" + reporter.white(id.name) + "' is initialized");
+        }
+        var previous = scopeStack.declarationInCurrentScope(id.name).orElse(null);
+        if (previous != null) {
+            if (previous.kind == SymbolKind.TYPEDEF) {
+                panicWithPreviousRef("redefinition of typedef '" + reporter.white(id.name) + "'", id, previous);
+            } else {
+                panicKindConflict(id, previous);
+            }
+            return;
+        }
+        TypedefNameNode typedefTypeNode = new TypedefNameNode(id);
+        typedefTypeNode.resolve(decl.finalType);
+        scopeStack.declare(id.name, new IdentifierEntry(id, typedefTypeNode, false, false, SymbolKind.TYPEDEF));
     }
 
     private void visitDeclarationLike(
@@ -429,6 +464,9 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
         IdentifierEntry entry = scopeStack.declarationOf(name).orElse(null);
         if (entry == null) {
             reporter.error(node.wholeLoc, "'" + reporter.white(name) + "' undeclared");
+        } else if (entry.kind == SymbolKind.TYPEDEF) {
+            String msg = "expected expression before '" + reporter.white(name) + "'";
+            reporter.error(node.wholeLoc, msg);
         } else {
             node.id.name = entry.id.name;
         }
@@ -627,12 +665,12 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
         return null;
     }
 
-    // =============================================
-    // 普通标识符处理逻辑，包括变量、函数、枚举常量的声明和引用
-    // =============================================
+    // ========================================================
+    // 普通标识符处理逻辑，包括变量、函数、枚举常量、typedef 名的声明和引用
+    // ========================================================
 
     private enum SymbolKind {
-        OBJECT, FUNCTION, ENUMERATOR
+        OBJECT, FUNCTION, ENUMERATOR, TYPEDEF
     }
 
     private static class IdentifierEntry {
