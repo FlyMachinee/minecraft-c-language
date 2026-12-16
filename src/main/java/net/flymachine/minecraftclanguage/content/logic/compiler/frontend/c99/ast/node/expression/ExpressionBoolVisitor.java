@@ -17,49 +17,95 @@ package net.flymachine.minecraftclanguage.content.logic.compiler.frontend.c99.as
  */
 public interface ExpressionBoolVisitor {
 
-    BoolGenResult visit(ConstantNode constant, String jumpTarget, boolean inverse);
+    BoolGenResult defaultVisit(ExpressionNode exp, String jumpTarget, boolean inverse);
 
-    BoolGenResult visit(UnaryExpressionNode unaryExp, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(ConstantNode constant, String jumpTarget, boolean inverse) {
+        return defaultVisit(constant, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(BinaryExpressionNode binaryExp, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(UnaryExpressionNode unaryExp, String jumpTarget, boolean inverse) {
+        return defaultVisit(unaryExp, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(AssignmentNode assignment, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(BinaryExpressionNode binaryExp, String jumpTarget, boolean inverse) {
+        return defaultVisit(binaryExp, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(VariableNode variable, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(AssignmentNode assignment, String jumpTarget, boolean inverse) {
+        return defaultVisit(assignment, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(IncrementDecrementNode incrementDecrement, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(VariableNode variable, String jumpTarget, boolean inverse) {
+        return defaultVisit(variable, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(ConditionalExpressionNode condExp, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(IncrementDecrementNode incrementDecrement, String jumpTarget, boolean inverse) {
+        return defaultVisit(incrementDecrement, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(FunctionCallNode funcCall, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(ConditionalExpressionNode condExp, String jumpTarget, boolean inverse) {
+        return defaultVisit(condExp, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(CastExpressionNode castExp, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(FunctionCallNode funcCall, String jumpTarget, boolean inverse) {
+        return defaultVisit(funcCall, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(AddressOfNode addrOf, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(CastExpressionNode castExp, String jumpTarget, boolean inverse) {
+        return defaultVisit(castExp, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(DereferenceNode deref, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(AddressOfNode addrOf, String jumpTarget, boolean inverse) {
+        return defaultVisit(addrOf, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(SubscriptNode subscript, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(DereferenceNode deref, String jumpTarget, boolean inverse) {
+        return defaultVisit(deref, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(StringLiteralNode string, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(SubscriptNode subscript, String jumpTarget, boolean inverse) {
+        return defaultVisit(subscript, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(SizeOfNode sizeof, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(StringLiteralNode string, String jumpTarget, boolean inverse) {
+        return defaultVisit(string, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(SizeOfTypeNode sizeofType, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(SizeOfNode sizeof, String jumpTarget, boolean inverse) {
+        return defaultVisit(sizeof, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(CommaExpressionNode commaExp, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(SizeOfTypeNode sizeofType, String jumpTarget, boolean inverse) {
+        return defaultVisit(sizeofType, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(MemberAccessNode memberAccess, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(CommaExpressionNode commaExp, String jumpTarget, boolean inverse) {
+        return defaultVisit(commaExp, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(PointerMemberAccessNode ptrMemberAccess, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(MemberAccessNode memberAccess, String jumpTarget, boolean inverse) {
+        return defaultVisit(memberAccess, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(VaStartNode vaStart, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(PointerMemberAccessNode ptrMemberAccess, String jumpTarget, boolean inverse) {
+        return defaultVisit(ptrMemberAccess, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(VaArgNode vaArg, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(VaStartNode vaStart, String jumpTarget, boolean inverse) {
+        return defaultVisit(vaStart, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(VaCopyNode vaCopy, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(VaArgNode vaArg, String jumpTarget, boolean inverse) {
+        return defaultVisit(vaArg, jumpTarget, inverse);
+    }
 
-    BoolGenResult visit(VaEndNode vaEnd, String jumpTarget, boolean inverse);
+    default BoolGenResult visit(VaCopyNode vaCopy, String jumpTarget, boolean inverse) {
+        return defaultVisit(vaCopy, jumpTarget, inverse);
+    }
+
+    default BoolGenResult visit(VaEndNode vaEnd, String jumpTarget, boolean inverse) {
+        return defaultVisit(vaEnd, jumpTarget, inverse);
+    }
 
     /**
      * 作为该 visitor 的返回值

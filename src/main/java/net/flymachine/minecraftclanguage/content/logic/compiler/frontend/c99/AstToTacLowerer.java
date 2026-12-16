@@ -1279,6 +1279,26 @@ public final class AstToTacLowerer implements
     }
 
     @Override
+    public ExpEvalResult visit(VaStartNode vaStart) {
+        return null;
+    }
+
+    @Override
+    public ExpEvalResult visit(VaArgNode vaArg) {
+        return null;
+    }
+
+    @Override
+    public ExpEvalResult visit(VaCopyNode vaCopy) {
+        return null;
+    }
+
+    @Override
+    public ExpEvalResult visit(VaEndNode vaEnd) {
+        return null;
+    }
+
+    @Override
     public BoolGenResult visit(ConstantNode constant, String jumpTarget, boolean inverse) {
         // 常量，生成无条件跳转
         if ((!constant.value.isZero()) ^ inverse) {
@@ -1377,6 +1397,11 @@ public final class AstToTacLowerer implements
         return visitFallback(unaryExp, jumpTarget, inverse);
     }
 
+    @Override
+    public BoolGenResult defaultVisit(ExpressionNode exp, String jumpTarget, boolean inverse) {
+        return visitFallback(exp, jumpTarget, inverse);
+    }
+
     private BoolGenResult visitFallback(ExpressionNode exp, String jumpTarget, boolean inverse) {
         // 其他表达式，先求值再与 0 比较跳转
         TacValue value = evalAndLvalueConvert(exp);
@@ -1393,81 +1418,6 @@ public final class AstToTacLowerer implements
             emitTacJumpIfNotZero(value, jumpTarget);
         }
         return BoolGenResult.VARIOUS;
-    }
-
-    @Override
-    public BoolGenResult visit(VariableNode variable, String jumpTarget, boolean inverse) {
-        return visitFallback(variable, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(AssignmentNode assignment, String jumpTarget, boolean inverse) {
-        return visitFallback(assignment, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(IncrementDecrementNode incrementDecrement, String jumpTarget, boolean inverse) {
-        return visitFallback(incrementDecrement, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(ConditionalExpressionNode condExp, String jumpTarget, boolean inverse) {
-        return visitFallback(condExp, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(FunctionCallNode funcCall, String jumpTarget, boolean inverse) {
-        return visitFallback(funcCall, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(CastExpressionNode castExp, String jumpTarget, boolean inverse) {
-        return visitFallback(castExp, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(AddressOfNode addrOf, String jumpTarget, boolean inverse) {
-        return visitFallback(addrOf, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(DereferenceNode deref, String jumpTarget, boolean inverse) {
-        return visitFallback(deref, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(SubscriptNode subscript, String jumpTarget, boolean inverse) {
-        return visitFallback(subscript, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(StringLiteralNode string, String jumpTarget, boolean inverse) {
-        return visitFallback(string, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(SizeOfNode sizeof, String jumpTarget, boolean inverse) {
-        return visitFallback(sizeof, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(SizeOfTypeNode sizeofType, String jumpTarget, boolean inverse) {
-        return visitFallback(sizeofType, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(CommaExpressionNode commaExp, String jumpTarget, boolean inverse) {
-        return visitFallback(commaExp, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(MemberAccessNode memberAccess, String jumpTarget, boolean inverse) {
-        return visitFallback(memberAccess, jumpTarget, inverse);
-    }
-
-    @Override
-    public BoolGenResult visit(PointerMemberAccessNode ptrMemberAccess, String jumpTarget, boolean inverse) {
-        return visitFallback(ptrMemberAccess, jumpTarget, inverse);
     }
 
     private void emitTacNeg(TacValue src, TacValue dst) {
