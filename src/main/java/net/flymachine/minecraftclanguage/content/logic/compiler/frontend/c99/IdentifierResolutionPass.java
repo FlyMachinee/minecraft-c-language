@@ -196,7 +196,7 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
             }
 
             // 这里认为参数声明是定义，为 No Linkage
-            visitDeclarationLike(identifier, type, null, true);
+            visitDeclarationLike(identifier, type, null, true, true);
         }
 
         if (!isDefinition) {
@@ -225,7 +225,7 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
         // 回到全局作用域
         var bodyScope = scopeStack.popScope();
         var tagBodyScope = tagScopeStack.popScope();
-        visitDeclarationLike(node.id, node.funcType, node.storageClass, true);
+        visitDeclarationLike(node.id, node.funcType, node.storageClass, true, false);
 
         // 回到函数体作用域
         scopeStack.pushScope(bodyScope);
@@ -293,9 +293,8 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
 
         for (InitDeclaratorNode initDecl : node.initDeclarators) {
             visitTypeNode(initDecl.finalType);
-            visitDeclarationLike(
-                initDecl.id, initDecl.finalType, node.storageClass,
-                !(initDecl.finalType instanceof FunctionTypeNode) && initDecl.init != null);
+                boolean defined = !(initDecl.finalType.getType().isFunction()) && initDecl.init != null;
+                visitDeclarationLike(initDecl.id, initDecl.finalType, node.storageClass, defined, false);
             if (initDecl.init != null) {
                 initDecl.init.accept(this);
             }
@@ -304,12 +303,13 @@ public final class IdentifierResolutionPass implements AstVisitor<Void> {
     }
 
     private void visitDeclarationLike(
-        IdentifierNode id, TypeNode type, @Nullable StorageClassSpecifierNode storageClass, boolean defined) {
+        IdentifierNode id, TypeNode type, @Nullable StorageClassSpecifierNode storageClass, boolean defined,
+        boolean isParameter) {
 
         String name = id.name;
         IdentifierEntry previous = scopeStack.declarationOf(name).orElse(null);
 
-        boolean isFunction = type instanceof FunctionTypeNode;
+        boolean isFunction = !isParameter && type.getType().isFunction();
         SymbolKind currentKind = isFunction ? SymbolKind.FUNCTION : SymbolKind.OBJECT;
         boolean isExtern = storageClass != null
                            && storageClass.storageClass.equals(StorageClassSpecifier.EXTERN);
