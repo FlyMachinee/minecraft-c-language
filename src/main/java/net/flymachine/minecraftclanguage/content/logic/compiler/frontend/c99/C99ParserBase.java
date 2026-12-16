@@ -49,7 +49,7 @@ public abstract class C99ParserBase extends Parser {
         return switch (_input.LA(k)) {
             case C99Lexer.Void, C99Lexer.Char, C99Lexer.Int, C99Lexer.Long, C99Lexer.Double,
                  C99Lexer.Signed, C99Lexer.Unsigned, C99Lexer.Struct, C99Lexer.Union,
-                 C99Lexer.Enum, C99Lexer.Const -> true;
+                 C99Lexer.Enum, C99Lexer.Const, C99Lexer.BuiltinVaList -> true;
             case C99Lexer.Identifier -> isTypedefName(k);
             default -> false;
         };

@@ -38,6 +38,14 @@ Unsigned: 'unsigned';
 Void: 'void';
 While: 'while';
 
+// Compiler builtins
+
+BuiltinVaList: '__builtin_va_list';
+BuiltinVaStart: '__builtin_va_start';
+BuiltinVaArg: '__builtin_va_arg';
+BuiltinVaCopy: '__builtin_va_copy';
+BuiltinVaEnd: '__builtin_va_end';
+
 // Identifiers
 
 Identifier: IdentifierNondigit (IdentifierNondigit | Digit)*;

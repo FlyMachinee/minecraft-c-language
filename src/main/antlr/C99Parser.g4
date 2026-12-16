@@ -29,6 +29,14 @@ primaryExpression
     | constant
     | StringLiteral+
     | LeftParen expression RightParen
+    | variadicBuiltinExpression
+    ;
+
+variadicBuiltinExpression
+    : BuiltinVaStart LeftParen ap=assignmentExpression  Comma last=assignmentExpression RightParen # VaStartExpression
+    | BuiltinVaArg   LeftParen ap=assignmentExpression  Comma argType=typeName RightParen          # VaArgExpression
+    | BuiltinVaCopy  LeftParen dst=assignmentExpression Comma src=assignmentExpression RightParen  # VaCopyExpression
+    | BuiltinVaEnd   LeftParen ap=assignmentExpression RightParen                                  # VaEndExpression
     ;
 
 // ISO 6.5.2, Postfix Operators
@@ -220,6 +228,7 @@ storageClassSpecifier
 // ISO 6.7.2, Type Specifiers
 typeSpecifier
     : Void
+    | BuiltinVaList
     | Char
     | Int
     | Long
