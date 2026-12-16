@@ -10,11 +10,17 @@ import java.util.stream.Collectors;
 public final class FunctionType extends Type {
     private final @NotNull Type returnType;
     private final @NotNull List<Type> parameterTypes;
+    private final boolean variadic;
 
     public FunctionType(@NotNull Type returnType, @NotNull List<Type> parameterTypes) {
+        this(returnType, parameterTypes, false);
+    }
+
+    public FunctionType(@NotNull Type returnType, @NotNull List<Type> parameterTypes, boolean variadic) {
         super(false);
         this.returnType = returnType;
         this.parameterTypes = parameterTypes;
+        this.variadic = variadic;
     }
 
     @Override
@@ -27,6 +33,9 @@ public final class FunctionType extends Type {
         String params = parameterTypes.stream()
                                       .map(t -> t.format(""))
                                       .collect(Collectors.joining(", "));
+        if (variadic) {
+            params = params.isEmpty() ? "..." : params + ", ...";
+        }
         String newDecl = wrapIfPointer(declarator) + "(" + params + ")";
         return returnType.format(newDecl);
     }
@@ -44,6 +53,10 @@ public final class FunctionType extends Type {
         return this.parameterTypes;
     }
 
+    public boolean isVariadic() {
+        return variadic;
+    }
+
     @Override
     public FunctionType setConst(boolean isConst) {
         return this;
@@ -59,7 +72,11 @@ public final class FunctionType extends Type {
         if (!returnType.isCompatible(o.returnType)) {
             return false;
         }
-        // 它们都使用形参列表，形参数量（包括省略号的使用）相同
+        // 省略号的使用必须一致
+        if (variadic != o.variadic) {
+            return false;
+        }
+        // 形参数量必须相同
         if (hasNoParameters() && o.hasNoParameters()) {
             return true;
         }
@@ -81,7 +98,8 @@ public final class FunctionType extends Type {
     @Override
     public FunctionType unwrap() {
         if (unwrapCache == null) {
-            unwrapCache = new FunctionType(returnType.unwrap(), parameterTypes.stream().map(Type::unwrap).toList());
+            unwrapCache = new FunctionType(
+                returnType.unwrap(), parameterTypes.stream().map(Type::unwrap).toList(), variadic);
         }
         return unwrapCache;
     }
@@ -102,7 +120,7 @@ public final class FunctionType extends Type {
         Type mergedReturnType = returnType.merge(o.returnType);
 
         if (hasNoParameters() && o.hasNoParameters()) {
-            return new FunctionType(mergedReturnType, List.of());
+            return new FunctionType(mergedReturnType, List.of(), variadic);
         }
 
         List<Type> mergedParameterTypes = new ArrayList<>();
@@ -112,7 +130,7 @@ public final class FunctionType extends Type {
                               .setConst(this.isConst()));
         }
 
-        return new FunctionType(mergedReturnType, mergedParameterTypes);
+        return new FunctionType(mergedReturnType, mergedParameterTypes, variadic);
     }
 
     public Type parameterType(int i) {
