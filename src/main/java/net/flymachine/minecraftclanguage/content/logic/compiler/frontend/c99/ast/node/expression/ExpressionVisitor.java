@@ -37,4 +37,12 @@ public interface ExpressionVisitor<T> {
     T visit(MemberAccessNode memberAccess);
 
     T visit(PointerMemberAccessNode ptrMemberAccess);
+
+    T visit(VaStartNode vaStart);
+
+    T visit(VaArgNode vaArg);
+
+    T visit(VaCopyNode vaCopy);
+
+    T visit(VaEndNode vaEnd);
 }

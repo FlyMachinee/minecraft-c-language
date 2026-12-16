@@ -70,4 +70,12 @@ public interface AstVisitor<T> {
     T visit(MemberAccessNode node);
 
     T visit(PointerMemberAccessNode node);
+    
+    T visit(VaStartNode node);
+
+    T visit(VaArgNode node);
+
+    T visit(VaCopyNode node);
+
+    T visit(VaEndNode node);
 }

@@ -114,7 +114,7 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
 
     private class TypeCombinationHelper {
         private Type t;
-        private TypeNode otherType; // struct/union/enum
+        private TypeNode otherType;
         private SourceLocation loc;
         private int nonLongCount = 0;
         private int longCount = 0;
@@ -257,7 +257,7 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
         }
 
         /**
-         * 处理结构体/联合体/枚举类型
+         * 处理不能与其他类型说明符组合的类型
          */
         void appendOtherType(TypeNode otherType) {
             if (t != null || this.otherType != null) {
@@ -284,7 +284,9 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
 
     private void processTypeSpecifier(C99Parser.TypeSpecifierContext typeSpecCtx, TypeCombinationHelper helper) {
         SourceLocation specLoc = getSourceLocation(typeSpecCtx);
-        if (typeSpecCtx.structOrUnionSpecifier() != null) {
+        if (typeSpecCtx.BuiltinVaList() != null) {
+            helper.appendOtherType(new PointerTypeNode(specLoc, new VoidTypeNode(specLoc)));
+        } else if (typeSpecCtx.structOrUnionSpecifier() != null) {
             TypeNode structOrUnion = visitStructOrUnionSpecifier(typeSpecCtx.structOrUnionSpecifier());
             helper.appendOtherType(structOrUnion);
         } else if (typeSpecCtx.enumSpecifier() != null) {
@@ -975,11 +977,36 @@ public final class AstBuilderVisitor extends C99ParserBaseVisitor<AstNode> {
             return visitConstant(ctx.constant());
         } else if (!ctx.StringLiteral().isEmpty()) {
             return parseStringLiteral(ctx.StringLiteral());
+        } else if (ctx.variadicBuiltinExpression() != null) {
+            return (ExpressionNode) visit(ctx.variadicBuiltinExpression());
         } else if (ctx.LeftParen() != null) {
             return (ExpressionNode) visit(ctx.expression());
         } else {
             throw new IllegalStateException("Unknown primary expression");
         }
+    }
+
+    @Override
+    public VaStartNode visitVaStartExpression(C99Parser.VaStartExpressionContext ctx) {
+        return new VaStartNode(getSourceLocation(ctx), visitAssignmentExpression(ctx.ap),
+                               visitAssignmentExpression(ctx.last));
+    }
+
+    @Override
+    public VaArgNode visitVaArgExpression(C99Parser.VaArgExpressionContext ctx) {
+        return new VaArgNode(getSourceLocation(ctx), visitAssignmentExpression(ctx.ap),
+                             visitTypeName(ctx.argType));
+    }
+
+    @Override
+    public VaCopyNode visitVaCopyExpression(C99Parser.VaCopyExpressionContext ctx) {
+        return new VaCopyNode(getSourceLocation(ctx), visitAssignmentExpression(ctx.dst),
+                              visitAssignmentExpression(ctx.src));
+    }
+
+    @Override
+    public VaEndNode visitVaEndExpression(C99Parser.VaEndExpressionContext ctx) {
+        return new VaEndNode(getSourceLocation(ctx), visitAssignmentExpression(ctx.ap));
     }
 
     private StringLiteralNode parseStringLiteral(List<TerminalNode> stringLiterals) {

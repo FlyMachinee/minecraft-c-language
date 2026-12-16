@@ -53,6 +53,14 @@ public interface ExpressionBoolVisitor {
 
     BoolGenResult visit(PointerMemberAccessNode ptrMemberAccess, String jumpTarget, boolean inverse);
 
+    BoolGenResult visit(VaStartNode vaStart, String jumpTarget, boolean inverse);
+
+    BoolGenResult visit(VaArgNode vaArg, String jumpTarget, boolean inverse);
+
+    BoolGenResult visit(VaCopyNode vaCopy, String jumpTarget, boolean inverse);
+
+    BoolGenResult visit(VaEndNode vaEnd, String jumpTarget, boolean inverse);
+
     /**
      * 作为该 visitor 的返回值
      */
