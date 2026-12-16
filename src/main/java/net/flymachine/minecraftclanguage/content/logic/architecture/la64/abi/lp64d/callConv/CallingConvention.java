@@ -33,6 +33,24 @@ public final class CallingConvention {
     }
 
     /**
+     * 根据调用实参，分配每个实参和返回值的寄存器/栈位置
+     */
+    public static Signature allocateByCall(FunctionType funcType, List<Type> argumentTypes) {
+        int fixedCount = funcType.parameterCount();
+        if (argumentTypes.size() < fixedCount || !funcType.isVariadic() && argumentTypes.size() != fixedCount) {
+            throw new IllegalArgumentException("Argument count does not match function type: " + funcType);
+        }
+        if (!funcType.isVariadic()) {
+            return allocate(funcType);
+        }
+
+        List<Type> paramTypes = new ArrayList<>(argumentTypes.size());
+        paramTypes.addAll(funcType.parameterTypes().subList(0, fixedCount));
+        paramTypes.addAll(argumentTypes.subList(fixedCount, argumentTypes.size()));
+        return allocate(funcType.returnType(), paramTypes, fixedCount);
+    }
+
+    /**
      * 根据调用约定，分配函数返回值的寄存器/栈位置
      *
      * @param returnType 返回类型
@@ -48,6 +66,10 @@ public final class CallingConvention {
      * @param paramTypes 参数类型列表
      */
     public static Signature allocate(@NotNull Type returnType, @NotNull List<Type> paramTypes) {
+        return allocate(returnType, paramTypes, paramTypes.size());
+    }
+
+    private static Signature allocate(Type returnType, List<Type> paramTypes, int fixedCount) {
         State s = new State();
 
         // 先处理返回值：大结构体返回会占用 a0 作为隐藏指针
@@ -61,7 +83,8 @@ public final class CallingConvention {
         List<Placement> params = new ArrayList<>(paramTypes.size());
         List<Integer> byRefIndices = new ArrayList<>();
         for (int i = 0; i < paramTypes.size(); i++) {
-            Placement p = allocateParam(paramTypes.get(i), s);
+            Type type = paramTypes.get(i);
+            Placement p = i < fixedCount ? allocateParam(type, s) : allocateVariadicParam(type, s);
             if (p instanceof Placement.ByReference) {
                 byRefIndices.add(i);
             }
@@ -133,6 +156,29 @@ public final class CallingConvention {
             return allocateUnion(ut, s);
         }
         throw new IllegalArgumentException("Unsupported parameter type: " + t);
+    }
+
+    private static Placement allocateVariadicParam(Type type, State s) {
+        type = type.unwrap();
+        // 对于可变参数，始终使用 GAR 或者栈来传递，其他地方与普通传参一致
+        if (type.isScalar()) {
+            return allocateSingleGar(type.toAsmType(), s);
+        }
+        if (!type.isRecord()) {
+            throw new IllegalArgumentException("Unsupported variadic argument type: " + type);
+        }
+
+        long size = type.sizeof();
+        if (size == 0) {
+            throw new IllegalArgumentException("Empty variadic aggregate is not supported");
+        }
+        if (size > 2 * GRLEN) {
+            return allocateByReference(s);
+        }
+        if (size <= GRLEN) {
+            return allocateSingleGar(slotAsmType((int) size), s);
+        }
+        return allocateGarPair(s, GRLEN, (int) size - GRLEN);
     }
 
     private static Placement allocateScalar(AsmType t, State s) {

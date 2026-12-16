@@ -684,7 +684,9 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
     public Void visit(TacDirectCall inst) {
         isLeafFunction = false;
         SymbolTable.Entry entry = symbolTable.get(inst.funcDesignator);
-        Signature signature = CallingConvention.allocate((FunctionType) entry.type);
+        FunctionType funcType = (FunctionType) entry.type.unwrap();
+        Signature signature =
+            CallingConvention.allocateByCall(funcType, inst.args.stream().map(this::getType).toList());
         passArguments(inst.args, inst.dst, signature);
         target.add(new Call(inst.funcDesignator, signature));
         if (inst.dst != null) {
@@ -1002,9 +1004,10 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
     @Override
     public Void visit(TacIndirectCall inst) {
         isLeafFunction = false;
-        PointerType funcType = (PointerType) getType(inst.funcPtr).unwrap();
-        FunctionType ft = (FunctionType) funcType.referencedType().unwrap();
-        Signature signature = CallingConvention.allocate(ft);
+        PointerType funcPtrType = (PointerType) getType(inst.funcPtr).unwrap();
+        FunctionType funcType = (FunctionType) funcPtrType.referencedType().unwrap();
+        Signature signature =
+            CallingConvention.allocateByCall(funcType, inst.args.stream().map(this::getType).toList());
         passArguments(inst.args, inst.dst, signature);
         target.add(new CallIndirect(lowerValue(inst.funcPtr), signature));
         if (inst.dst != null) {
