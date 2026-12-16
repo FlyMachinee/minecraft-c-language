@@ -145,7 +145,7 @@ public final class FunctionType extends Type {
         }
         if (parameterTypes.size() == 1) {
             Type paramType = parameterTypes.get(0);
-            return paramType.isVoid();
+            return paramType.isVoid() && !paramType.isConst();
         }
         return false;
     }

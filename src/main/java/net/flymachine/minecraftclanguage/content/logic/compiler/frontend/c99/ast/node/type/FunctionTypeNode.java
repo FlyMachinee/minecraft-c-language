@@ -55,7 +55,20 @@ public final class FunctionTypeNode extends TypeNode {
     }
 
     public boolean hasNoParameters() {
-        if (paramTypes.isEmpty()) { return true; }
-        return paramTypes.size() == 1 && paramTypes.get(0) instanceof VoidTypeNode && params.get(0) == null;
+        if (paramTypes.isEmpty()) {
+            return true;
+        }
+        if (paramTypes.size() != 1 || params.get(0) != null) {
+            return false;
+        }
+
+        TypeNode type = paramTypes.get(0);
+        while (type instanceof TypedefNameNode alias) {
+            if (!alias.resolved()) {
+                return false;
+            }
+            type = alias.underlyingType();
+        }
+        return type instanceof VoidTypeNode && !paramTypes.get(0).getType().isConst();
     }
 }
