@@ -157,8 +157,8 @@ public final class ConstantFolding implements SimpleTraversalPass, TacVisitor<Ta
     public TacCopy visit(TacCopy inst) {
         // copy 可能用作相同宽度的整数/指针类型之间的转换
         if (inst.src instanceof TacConstant srcConst) {
-            Type srcType = getType(srcConst);
-            Type dstType = getType(inst.dst);
+            Type srcType = getType(srcConst).removeQualifiers();
+            Type dstType = getType(inst.dst).removeQualifiers();
             if (!(dstType.isCompatible(srcType) ||
                   ((srcType.isChar() || srcType.isSignedChar()) && (dstType.isChar() || dstType.isSignedChar())))) {
                 inst.src = new TacConstant(srcConst.value.castTo(dstType));
