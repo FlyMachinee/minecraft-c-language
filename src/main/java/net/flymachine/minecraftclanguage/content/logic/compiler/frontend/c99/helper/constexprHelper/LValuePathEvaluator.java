@@ -215,4 +215,24 @@ public final class LValuePathEvaluator implements ExpressionVisitor<Optional<LVa
         return Optional.empty();
     }
 
+    @Override
+    public Optional<LValuePath> visit(VaStartNode vaStart) {
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<LValuePath> visit(VaArgNode vaArg) {
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<LValuePath> visit(VaCopyNode vaCopy) {
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<LValuePath> visit(VaEndNode vaEnd) {
+        return Optional.empty();
+    }
+
 }

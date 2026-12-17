@@ -281,6 +281,11 @@ public final class ConstantFolding implements SimpleTraversalPass, TacVisitor<Ta
     }
 
     @Override
+    public TacInstruction visit(TacGetVaStartAddress inst) {
+        return inst;
+    }
+
+    @Override
     public TacLoad visit(TacLoad inst) {
         TacAddressDescriptor addr = inst.srcAddr, addrFolded = addr.fold();
         if (addrFolded != addr) {

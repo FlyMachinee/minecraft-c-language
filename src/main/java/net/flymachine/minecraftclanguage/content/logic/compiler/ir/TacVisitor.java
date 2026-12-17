@@ -39,6 +39,8 @@ public interface TacVisitor<T> {
 
     T visit(TacGetAddress inst);
 
+    T visit(TacGetVaStartAddress inst);
+
     T visit(TacLoad inst);
 
     T visit(TacStore inst);

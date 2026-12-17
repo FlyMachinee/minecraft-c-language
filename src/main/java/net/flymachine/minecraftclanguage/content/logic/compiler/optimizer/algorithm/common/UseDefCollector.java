@@ -172,6 +172,12 @@ public final class UseDefCollector implements TacVisitor<Void> {
     }
 
     @Override
+    public Void visit(TacGetVaStartAddress inst) {
+        def(inst.dst);
+        return null;
+    }
+
+    @Override
     public Void visit(TacLoad inst) {
         // 在具体分析中考虑对静态变量和被取地址变量
         use(inst.srcAddr);

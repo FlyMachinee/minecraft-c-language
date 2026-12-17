@@ -68,6 +68,7 @@ public final class DeadStoreElimination implements SimpleTraversalPass {
                || inst instanceof TacIntToDouble
                || inst instanceof TacUnsignedIntToDouble
                || inst instanceof TacGetAddress
+               || inst instanceof TacGetVaStartAddress
                || inst instanceof TacAddPointer
                || inst instanceof TacCopyToOffset
                || inst instanceof TacCopyByteArrayToOffset

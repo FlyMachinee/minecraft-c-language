@@ -915,20 +915,20 @@ public final class AstToTacLowerer implements
             res = cast(tmp, assignment.expType, checkRes.tmpType());
         }
 
-        // 写回
+        writeLvalue(dst, res);
+        return new PlainOperand(res);
+    }
+
+    private void writeLvalue(ExpEvalResult dst, TacValue value) {
         if (dst instanceof PlainOperand objDst) {
-            emitTacCopy(res, objDst.object());
-            return new PlainOperand(res);
+            emitTacCopy(value, objDst.object());
+        } else if (dst instanceof DereferencedPointer derefPtr) {
+            emitTacStore(value, derefPtr.addr());
+        } else if (dst instanceof SubObject subObj) {
+            emitTac(new TacCopyToOffset(value, subObj.base(), subObj.offset()));
+        } else {
+            throw new IllegalStateException("Assignment requires an lvalue");
         }
-        if (dst instanceof DereferencedPointer derefPtr) {
-            emitTacStore(res, derefPtr.addr());
-            return new PlainOperand(res);
-        }
-        if (dst instanceof SubObject subObj) {
-            emitTac(new TacCopyToOffset(res, subObj.base(), subObj.offset()));
-            return new PlainOperand(res);
-        }
-        throw new IllegalStateException("Control should never reach here");
     }
 
     @Override
@@ -1280,22 +1280,57 @@ public final class AstToTacLowerer implements
 
     @Override
     public ExpEvalResult visit(VaStartNode vaStart) {
-        return null;
+        // va_start(ap, parmN) 获取（构造后的）可变参数列表的起始地址，写入 ap
+        TacVariable cursor = makeTempVar(vaStart.ap.expType);
+        emitTac(new TacGetVaStartAddress(cursor));
+        writeLvalue(eval(vaStart.ap), cursor);
+        return new PlainOperand(new TacVariable("DUMMY"));
     }
 
     @Override
     public ExpEvalResult visit(VaArgNode vaArg) {
-        return null;
+        // va_arg(ap, type) 获取（构造后）可变参数列表中 ap 指向的参数，并将 ap 移动到下一个参数
+        Type cursorType = vaArg.ap.expType;
+        ExpEvalResult ap = eval(vaArg.ap);
+        TacValue cursor = toPlainValue(ap, cursorType);
+
+        Type argType = vaArg.expType;
+        var layout = CallingConvention.variadicArgumentLayout(argType);
+
+        // 确定参数地址
+        TacValue address = cursor;
+        if (layout.indirect()) {
+            // 大结构体/联合体参数按引用传递，先读取指针，再解引用
+            TacVariable objPtr = makeTempVar(new PointerType(argType));
+            emitTacLoad(new TacAddressDescriptor(cursor), objPtr);
+            address = objPtr;
+        }
+
+        // 加载参数值
+        TacVariable argValue = makeTempVar(argType);
+        emitTacLoad(new TacAddressDescriptor(address), argValue);
+
+        // ap 移动
+        TacVariable next = makeTempVar(cursorType);
+        emitTacAdd(cursor, new TacConstant(new ConstantLong(layout.slotSize())), next);
+        writeLvalue(ap, next);
+
+        return new PlainOperand(argValue);
     }
 
     @Override
     public ExpEvalResult visit(VaCopyNode vaCopy) {
-        return null;
+        // va_copy(dest, src) 将可变参数列表 src 复制到 dest，在当前实现中，直接拷贝指针值即可
+        TacValue cursor = evalAndLvalueConvert(vaCopy.src);
+        writeLvalue(eval(vaCopy.dst), cursor);
+        return new PlainOperand(new TacVariable("DUMMY"));
     }
 
     @Override
     public ExpEvalResult visit(VaEndNode vaEnd) {
-        return null;
+        // va_end(ap) 释放可变参数列表，在当前实现中不需要做任何事情
+        evalAndLvalueConvert(vaEnd.ap);
+        return new PlainOperand(new TacVariable("DUMMY"));
     }
 
     @Override

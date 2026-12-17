@@ -129,6 +129,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
     }
 
     private Signature functionSignature = null;
+    private CallingConvention.VariadicArea variadicArea;
     private long returnPointerOffset;
 
     private HighLevelFunction lowerFunction(TacFunction tacFunction) {
@@ -140,12 +141,13 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
         FunctionType funcType = (FunctionType) entry.type;
         var calleeLayout = CallingConvention.allocateCallee(funcType);
         Signature signature = calleeLayout.signature();
+        variadicArea = calleeLayout.variadicArea();
 
         if (signature.ret() instanceof Placement.ByReference) {
             // 大结构体/联合体返回，需要在调用者分配空间，并传递地址给被调用函数
             // 对地址进行保存
             assert funcType.returnType().isRecord() && funcType.returnType().sizeof() > 16;
-            returnPointerOffset = HighLevelFunction.returnPointerOffset(calleeLayout.variadicArea());
+            returnPointerOffset = HighLevelFunction.returnPointerOffset(variadicArea);
             target.add(new Move(AsmType.DWORD, A0, new Memory(FP, returnPointerOffset)));
         }
 
@@ -208,7 +210,7 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
         }
         functionSignature = null;
         HighLevelFunction function = new HighLevelFunction(
-            tacFunction.name, tacFunction.global, signature, isLeafFunction, target, calleeLayout.variadicArea());
+            tacFunction.name, tacFunction.global, signature, isLeafFunction, target, variadicArea);
         function.maxCallStackArgSize = maxCallStackArgSize;
         return function;
     }
@@ -851,6 +853,15 @@ public final class TacToHighLevelAsmLowerer implements TacVisitor<Void> {
         HighLevelOperand src = lowerValue(inst.src);
         HighLevelOperand dst = lowerValue(inst.dst);
         target.add(new LoadAddress(src, dst));
+        return null;
+    }
+
+    @Override
+    public Void visit(TacGetVaStartAddress inst) {
+        if (variadicArea == null) {
+            throw new IllegalStateException("va_start address requested outside a variadic function");
+        }
+        target.add(new LoadAddress(new Memory(FP, variadicArea.firstVarArgOffset()), lowerValue(inst.dst)));
         return null;
     }
 

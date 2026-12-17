@@ -255,6 +255,11 @@ public final class CopyPropagation implements SimpleTraversalPass, TacVisitor<Bo
     }
 
     @Override
+    public Boolean visit(TacGetVaStartAddress inst) {
+        return false;
+    }
+
+    @Override
     public Boolean visit(TacLoad inst) {
         inst.srcAddr = rewriteDescriptor(inst.srcAddr);
         return false;

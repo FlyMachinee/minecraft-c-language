@@ -172,13 +172,15 @@ public final class CallingConvention {
         throw new IllegalArgumentException("Unsupported parameter type: " + t);
     }
 
-    private static Placement allocateVariadicParam(Type type, State s) {
-        type = type.unwrap();
-        // 对于可变参数，始终使用 GAR 或者栈来传递，其他地方与普通传参一致
-        if (type.isScalar()) {
-            return allocateSingleGar(type.toAsmType(), s);
+    public record VariadicArgumentLayout(long payloadSize, boolean indirect) {
+        public long slotSize() {
+            return (payloadSize + GRLEN - 1) & -GRLEN;
         }
-        if (!type.isRecord()) {
+    }
+
+    public static VariadicArgumentLayout variadicArgumentLayout(Type type) {
+        type = type.unwrap();
+        if (!type.isScalar() && !type.isRecord()) {
             throw new IllegalArgumentException("Unsupported variadic argument type: " + type);
         }
 
@@ -186,13 +188,24 @@ public final class CallingConvention {
         if (size == 0) {
             throw new IllegalArgumentException("Empty variadic aggregate is not supported");
         }
-        if (size > 2 * GRLEN) {
+        boolean indirect = size > 2 * GRLEN;
+        return new VariadicArgumentLayout(indirect ? GRLEN : size, indirect);
+    }
+
+    private static Placement allocateVariadicParam(Type type, State s) {
+        var layout = variadicArgumentLayout(type);
+        if (layout.indirect()) {
             return allocateByReference(s);
         }
-        if (size <= GRLEN) {
-            return allocateSingleGar(slotAsmType((int) size), s);
+        if (type.isScalar()) {
+            return allocateSingleGar(type.toAsmType(), s);
         }
-        return allocateGarPair(s, GRLEN, (int) size - GRLEN);
+
+        int size = (int) layout.payloadSize();
+        if (size <= GRLEN) {
+            return allocateSingleGar(slotAsmType(size), s);
+        }
+        return allocateGarPair(s, GRLEN, size - GRLEN);
     }
 
     private static Placement allocateScalar(AsmType t, State s) {
